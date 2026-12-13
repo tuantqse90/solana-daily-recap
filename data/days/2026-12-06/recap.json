@@ -1734,7 +1734,10 @@
    "versus": true,
    "flash": true,
    "board": true,
-   "ride": true
+   "ride": true,
+   "swarm": true,
+   "chat": true,
+   "paper": true
   }
  }
 }

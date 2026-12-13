@@ -320,14 +320,14 @@ const round = (inner, label, attrs, size = 56, bg = C.panel) => `<button type="b
 // c = the clip to play; near = { older, newer }: the neighbouring days that have this clip
 export function watchPage(m, c = mainClip(m), near = {}) {
   const media = m.media || {}, has = !!(media.clips && media.clips[c.id]), f = files(c), list = c.rundown(m), others = clipsOf(m).filter((x) => x !== c);
-  const tab = (x) => `<a href="${watch(m, x)}"${x === c ? ' aria-current="page"' : ''} style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 22px; font-size: 14px; font-weight: 600; white-space: nowrap; ${x === c ? `background: ${C.text}; color: ${C.ink}` : `color: ${C.dim}`}"><span>${x.name}</span><span class="tab-len" style="font-family: ${M}; font-weight: 500; opacity: .7">${lengthLabel(m, x)}</span></a>`;
+  const tab = (x) => `<a href="${watch(m, x)}"${x === c ? ' aria-current="page"' : ''} style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; font-weight: 600; white-space: nowrap; flex: none; ${x === c ? `background: ${C.text}; color: ${C.ink}` : `color: ${C.dim}`}"><span>${x.name}</span><span class="tab-len" style="font-family: ${M}; font-weight: 500; opacity: .7">${lengthLabel(m, x)}</span></a>`;
   const row = (s) => `<button type="button" class="row" data-at="${s.start}" aria-current="false" style="display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 14px; text-align: left"><span style="width: 40px; font-family: ${M}; font-size: 13px">${s.tc}</span><span style="flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(s.name)}</span></button>`;
   const hop = (d, label) => d ? `<a class="lk" href="${watch(d, c)}" style="display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-top: 1px solid ${C.line}; font-size: 15px; font-weight: 600"><span>${d.date.day}</span><span style="font-size: 14px; font-weight: 400; color: ${C.dim}">${label}</span></a>` : '';
   const sideHead = `margin: 0 0 8px; font-size: 15px; font-weight: 400; color: ${C.dim}`;
   return `<div data-player class="root" style="background: ${C.bg}; color: ${C.text}; font-family: ${F}; font-size: 16px; line-height: 1.4; height: calc(100dvh / var(--z, 1)); display: flex; flex-direction: column; overflow: hidden">
 <div style="${WRAP}; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; padding-bottom: 8px">
 <span class="pl-lock">${lockup(16)}</span>
-<nav aria-label="Clips" style="display: flex; gap: 4px; padding: 4px; border-radius: 26px; background: ${C.panel}; overflow-x: auto; min-width: 0">${clipsOf(m).map(tab).join('')}</nav>
+<nav aria-label="Clips" style="display: flex; gap: 2px; padding: 4px; border-radius: 26px; background: ${C.panel}; overflow-x: auto; scrollbar-width: none; min-width: 0">${clipsOf(m).map(tab).join('')}</nav>
 <a class="lk" href="${url(m.latest ? 'index.html' : day(m))}" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; font-size: 15px; font-weight: 600; color: ${C.dim}">Done</a>
 </div>
 <div style="${WRAP}; flex: 1; min-height: 0; display: flex; gap: 32px; padding-top: 4px">

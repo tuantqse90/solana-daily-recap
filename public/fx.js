@@ -30,5 +30,13 @@ globalThis.RecapFX = (() => {
     order.forEach((j, r) => { tagY[j] = at[r]; });
     return { hx, now, lines, headY: now.map(y), tagY, order, zeroY: y(0) };
   }
-  return { lerp, clamp, spread, raceAt };
+  // One card of the swarm at tt seconds. c: { drift: seconds adrift, gather: seconds a card takes to land, vy: field speed,
+  // top, span: the band the field wraps in, tilt }, k: { x, y: offset of the card's place in the field from its place in the
+  // grid, z: depth -1..1, r: turn, s: size adrift, d: wait before it leaves }. Returns the offset, turn, size and b: how far it has landed.
+  function swarmAt(c, k, tt) {
+    const start = c.drift + k.d, p = clamp((tt - start) / c.gather), b = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2, ts = Math.min(tt, start), par = 1 + 0.6 * k.z;
+    const y = ((k.y - c.vy * ts * par - c.top) % c.span + c.span) % c.span + c.top;
+    return { x: k.x * (1 - b), y: y * (1 - b), r: (k.r + c.tilt) * (1 - b), s: k.s + (1 - k.s) * b, b };
+  }
+  return { lerp, clamp, spread, raceAt, swarmAt };
 })();

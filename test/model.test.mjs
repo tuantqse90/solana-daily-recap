@@ -129,6 +129,32 @@ test('the ride carries 30 days of SOL and a still of it needs no script', () => 
   assert.ok(still.includes('data-fallback'));
 });
 
+test('Swarm, Chat and Paper keep their lengths and tell the day from its own numbers', () => {
+  const [swarm, chat, paper] = ['swarm', 'chat', 'paper'].map(clipById);
+  const m = buildModel(makeRaw(), { siteUrl: 'https://example.org' }), past = buildModel(pastRaw());
+  for (const d of [m, past]) assert.deepEqual([swarm, chat, paper].map((c) => [c.ok(d), sum(c.rundown(d))]), [[true, 15], [true, 16], [true, 20]]);
+  // the swarm: 108 cards land on the mark; a still shows the field and needs no script
+  const sl = swarm.rundown(m), live = swarm.scene(m, sl, 0), still = swarm.scene(m, sl, 0, 'still'), cfg = JSON.parse(/data-fx='([^']+)'/.exec(live)[1]);
+  assert.equal(cfg.cards.length, 108);
+  assert.equal((live.match(/data-c /g) || []).length, 108);
+  assert.ok(cfg.cards.every((k) => k.d + cfg.drift + cfg.gather < cfg.solid && Math.abs(k.z) <= 1));
+  assert.ok(!still.includes('data-fx') && still.includes('translate('));
+  assert.equal(live, swarm.scene(m, sl, 0)); // the same day always scatters the same way
+  assert.ok(swarm.scene(m, sl, 1).includes('example.org') && swarm.scene(past, swarm.rundown(past), 1).includes(past.date.short));
+  // the chat carries every post of the thread, half in each scene, and never the sign-off lines
+  const cl = chat.rundown(m), n = m.thread.length, a = chat.scene(m, cl, 1), b = chat.scene(m, cl, 2);
+  assert.equal((a.match(/\/\d+<\/div>/g) || []).length, Math.ceil(n / 2));
+  assert.equal((b.match(/\/\d+<\/div>/g) || []).length, n);
+  assert.ok(b.includes(`${n}/${n}`) && !b.includes('https://example.org') && a.includes(`${n} posts`));
+  // paper: a live day splits the pool volume, a rebuilt day splits the month into up and down days
+  const pl = paper.rundown(m), pp = paper.rundown(past), key = (l) => l.find((s) => s.key === 'split');
+  assert.equal(key(pl).line, '15 of the 20 busiest pools are almost empty, yet 90% of the volume ran through them.');
+  assert.ok(paper.scene(m, pl, 3).includes('Drained 90%'));
+  const ups = past.history.slice(0, 30).filter((d) => d.up).length;
+  assert.equal(key(pp).line, `${ups} of the last ${Math.min(30, past.history.length)} days closed up.`);
+  assert.ok(!/pools|Ghost/.test(paper.scene(past, pp, 3)));
+});
+
 test('every clip has a cue sheet that fits its length', () => {
   const m = buildModel(makeRaw());
   for (const c of clipsOf(m)) {
@@ -163,7 +189,7 @@ test('a day rebuilt from price history carries no pool numbers', () => {
   assert.ok(!m.thread.some((p) => /Ghost|pools|DEX|under its high/.test(p.text)));
   assert.ok(m.thread[m.thread.length - 1].text.endsWith('Source: CoinGecko\nhttps://example.org'));
   // no Daily without a live pool snapshot; Spotlight stands in as the main clip
-  assert.deepEqual(clipsOf(m).map((c) => c.id), ['spotlight', 'race', 'versus', 'flash', 'board', 'ride']);
+  assert.deepEqual(clipsOf(m).map((c) => c.id), ['spotlight', 'race', 'versus', 'flash', 'board', 'ride', 'swarm', 'chat', 'paper']);
   assert.equal(mainClip(m).id, 'spotlight');
   assert.equal(spotlight.rundown(m).find((s) => s.key === 'tape').line, 'A day of volume worth 10% of its market cap.');
 });
@@ -201,7 +227,7 @@ test('pages render without holes', () => {
 });
 
 test('every clip template is registered once and names its own files', () => {
-  assert.deepEqual(CLIPS.map((c) => c.id), ['daily', 'spotlight', 'top5', 'race', 'versus', 'flash', 'board', 'ride']);
+  assert.deepEqual(CLIPS.map((c) => c.id), ['daily', 'spotlight', 'top5', 'race', 'versus', 'flash', 'board', 'ride', 'swarm', 'chat', 'paper']);
   assert.equal(new Set(CLIPS.map((c) => c.file)).size, CLIPS.length);
   const m = buildModel(makeRaw());
   assert.equal(length(m, daily), 60);

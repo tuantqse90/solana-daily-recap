@@ -119,6 +119,46 @@ ${tags}
 </div>`;
 }
 
+/* the light, explainer look: paper ground, ink type, a key phrase in a box of colour, outlined cards */
+export const PAPER = '#F4F2EC';
+export const paper = { bg: PAPER, fg: C.ink, soft: 'rgba(10,10,11,.6)', mute: 'rgba(10,10,11,.6)', seg: 'rgba(10,10,11,.18)' };
+// a phrase in a box of colour that sweeps in behind it
+export const hl = (text, delay = 0, color = C.up) => `<span style="position: relative; display: inline-block; padding: 0 .16em; margin: 0 .03em; white-space: nowrap"><span style="position: absolute; inset: .04em 0 0; border-radius: .14em; background: ${color}; transform-origin: 0 50%; ${an('grow', 0.4, delay, 'cubic-bezier(.7,0,.2,1)')}"></span><span style="position: relative; color: ${C.ink}">${text}</span></span>`;
+// a marker stroke through the lower half of a phrase
+export const marker = (text, delay = 0, color = C.up) => `<span style="position: relative; display: inline-block; white-space: nowrap"><span style="position: absolute; left: -.08em; right: -.08em; top: 52%; bottom: 2%; border-radius: .12em; background: ${color}; transform-origin: 0 50%; ${an('grow', 0.5, delay, 'cubic-bezier(.7,0,.2,1)')}"></span><span style="position: relative">${text}</span></span>`;
+// a sentence whose words come out of a blur one after the other. parts: plain strings, or { hl: 'phrase', color, tail: '.' } for a boxed phrase
+export function say(parts, delay = 0, step = 0.07) {
+  let t = delay;
+  return parts.map((p) => {
+    if (typeof p === 'string') return p.split(' ').filter(Boolean).map((w) => { const h = `<span style="display: inline-block; ${an('blurin', 0.5, t, 'ease')}">${esc(w)}</span>`; t += step; return h; }).join(' ');
+    const h = `<span style="display: inline-block; white-space: nowrap; ${an('blurin', 0.5, t, 'ease')}">${hl(esc(p.hl), t + 0.25, p.color || C.up)}${esc(p.tail || '')}</span>`;
+    t += step * 2;
+    return h;
+  }).join(' ');
+}
+// the ground of a light scene: a dotted grid and rings around the middle; `ring` is how strong the thick ring is (0 to 1)
+export const paperGround = (ring = 0.2, cy = 900, pop = false) => `<div style="position: absolute; inset: 0; background-image: radial-gradient(rgba(10,10,11,.13) 2px, transparent 2.4px); background-size: 30px 30px"></div>
+<svg aria-hidden="true" viewBox="0 0 1080 1920" style="position: absolute; inset: 0; width: 1080px; height: 1920px">
+<circle cx="540" cy="${cy}" r="640" fill="none" stroke="rgba(10,10,11,.12)" stroke-width="2" stroke-dasharray="3 9"/>
+<circle cx="540" cy="${cy}" r="470" fill="none" stroke="rgba(10,10,11,.14)" stroke-width="2"/>
+<circle cx="540" cy="${cy}" r="300" fill="none" stroke="${C.up}" stroke-opacity="${ring}" stroke-width="58"${pop ? ` style="transform-origin: 540px ${cy}px; ${an('pop', 0.6, 0)}"` : ''}/>
+<circle cx="540" cy="${cy}" r="150" fill="none" stroke="rgba(10,10,11,.1)" stroke-width="2"/>
+</svg>`;
+// an outlined card and a chip, the two shapes every diagram of a light scene is made of
+export const sheet = (inner, style = '') => `<div style="background: #fff; border: 4px solid ${C.ink}; border-radius: 32px; box-sizing: border-box; ${style}">${inner}</div>`;
+export const chip = (inner, color = C.up, size = 44) => `<span style="display: inline-flex; align-items: center; gap: ${Math.round(size * 0.22)}px; padding: ${Math.round(size * 0.18)}px ${Math.round(size * 0.42)}px; border: 3px solid ${C.ink}; border-radius: ${Math.round(size * 0.42)}px; background: ${color}; color: ${C.ink}; font-size: ${size}px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap">${inner}</span>`;
+// the closing lockup of a light or dark scene: the mark, the name, one line, a pill
+export const lockupEnd = (line, pill, { ink = false, at = 0.1 } = {}) => `<div style="position: absolute; left: 72px; right: 72px; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center">
+<div style="display: flex; align-items: center; gap: 26px; ${an('near', 0.6, at)}"><div style="${an('pop', 0.5, at)}">${sol(132, 'Solana')}</div><span style="font-size: 122px; line-height: 1; font-weight: 800; letter-spacing: -0.05em; white-space: nowrap; ${an('blurin', 0.6, at + 0.1, 'ease')}">Daily Recap</span></div>
+<div style="margin-top: 44px; font-size: 62px; font-weight: 700; letter-spacing: -0.02em; ${an('up', 0.5, at + 0.5)}">${line}</div>
+<div style="margin-top: 40px; padding: 12px 34px; border-radius: 40px; background: ${C.up}; color: ${C.ink}; border: ${ink ? `3px solid ${C.ink}` : '0'}; font-family: ${M}; font-size: 40px; font-weight: 600; ${an('pop', 0.45, at + 0.9)}">${pill}</div>
+</div>`;
+
+// where the recap lives, as its thread signs off; a day built without a site address shows its date instead
+export const siteOf = (m) => { const x = /https?:\/\/([^\s/]+)/.exec(m.thread.map((t) => t.text).join('\n')); return x ? x[1] : m.date.short; };
+// a row of a light diagram: a tag and what it says
+export const tagRow = (tag, text, delay = 0, color = C.ink) => `<div style="display: flex; align-items: center; gap: 28px; height: 116px; padding: 0 28px; background: #fff; border: 4px solid ${C.ink}; border-radius: 30px; box-sizing: border-box; ${an('up', 0.45, delay)}"><span style="padding: 8px 22px; border-radius: 16px; background: ${color}; color: ${color === C.ink ? '#fff' : C.ink}; font-size: 34px; font-weight: 700; white-space: nowrap">${tag}</span><span style="font-size: 50px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap">${text}</span></div>`;
+
 // lays scenes end to end and stamps start times and timecodes
 export function timeline(list) {
   let acc = 0;

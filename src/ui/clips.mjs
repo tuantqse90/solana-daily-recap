@@ -8,9 +8,12 @@ import versus from './clip-versus.mjs';
 import flash from './clip-flash.mjs';
 import board from './clip-board.mjs';
 import ride from './clip-ride.mjs';
+import swarm from './clip-swarm.mjs';
+import chat from './clip-chat.mjs';
+import paper from './clip-paper.mjs';
 import { tc } from './kit.mjs';
 
-export const CLIPS = [daily, spotlight, top5, race, versus, flash, board, ride];
+export const CLIPS = [daily, spotlight, top5, race, versus, flash, board, ride, swarm, chat, paper];
 export const clipById = (id) => CLIPS.find((c) => c.id === id);
 // the clips a day can have, in order; the first one is the day's main clip
 export const clipsOf = (m) => CLIPS.filter((c) => c.ok(m));

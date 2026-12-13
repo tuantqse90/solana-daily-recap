@@ -45,6 +45,15 @@ button.done .c1{display:inline-flex!important;color:inherit}
 @keyframes tall{from{transform:scaleY(0)}}
 @keyframes near{from{transform:scale(.94)}}
 @keyframes outz{to{opacity:0;transform:scale(1.16)}}
+/* the light look: words out of a blur, a light sweep, and captions that come and go (their own style is hidden,
+   so a still shows only what is left at the end) */
+@keyframes blurin{from{opacity:0;filter:blur(16px);transform:translateY(12px)}}
+@keyframes shine{from{background-position:100% 0}}
+@keyframes show{0%{opacity:0;transform:translateY(26px)}9%,88%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-26px)}}
+@keyframes shrink{from{transform:none;border-radius:0;opacity:1}}
+@keyframes post{from{max-height:0;margin-top:0;opacity:0;transform:translateY(40px) scale(.96)}}
+@keyframes drift{from{transform:translateY(90px)}}
+@keyframes driftto{to{transform:translateY(-60px)}}
 .xz{animation:outz .3s cubic-bezier(.5,0,.9,.4) calc(var(--d) - .3s) both}
 .x{animation:out .32s cubic-bezier(.5,0,.9,.4) calc(var(--d) - .32s) both}
 .xl{animation:outl .36s cubic-bezier(.5,0,.9,.4) calc(var(--d) - .36s) both}
@@ -66,6 +75,8 @@ button.done .c1{display:inline-flex!important;color:inherit}
 .row:hover{color:#F4F2EC}
 .row[aria-current=true]{color:#F4F2EC;background:#131316}
 @media (max-width:1099px){.side{display:none!important}}
+/* eleven clip tabs: the lengths show only where the bar has room for them */
+@media (max-width:2199px){.tab-len{display:none!important}}
 @media (max-width:640px){
 .hd>div{display:contents}
 .hd nav{order:3;width:100%;margin-left:-14px}

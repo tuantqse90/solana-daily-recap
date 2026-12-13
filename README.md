@@ -3,7 +3,7 @@
 Solana in 60 seconds. One command pulls the day from the CoinGecko API and ships the same numbers four ways:
 
 - a **web page** with the day's lead, SOL, movers, ghost volume, new pools and venues
-- **eight vertical clips** (1080 x 1920 MP4 with sound), rendered frame by frame from the same HTML
+- **eleven vertical clips** (1080 x 1920 MP4 with sound), rendered frame by frame from the same HTML
 - a **thread** of six posts with two share cards, ready to paste
 - **embeds** and open JSON for anyone who wants the numbers on their own page
 
@@ -27,10 +27,13 @@ Each clip is a template: a list of scenes, a cue sheet for the soundtrack and a 
 | Flash | 0:10 | The day in four hard cuts of big type: the date, SOL, the mover, the week |
 | Board | 0:15 | A heat map: one tile per mover, sized and coloured by its move, then the hottest and the coldest full frame |
 | Ride | 0:15 | Thirty days of SOL as a road in 3D: the camera flies along the price, a gate marks each day, then the month laid flat |
+| Swarm | 0:15 | SOL, the movers, the new pools and the venues as 108 cards adrift in depth; they fly together into the Solana mark and turn solid |
+| Chat | 0:16 | A dark title card for the mover, then the day's thread arriving post by post in a chat window on a light page |
+| Paper | 0:20 | The day explained on a light page: one sentence per scene with its key number boxed, over a diagram of cards, a split bar, dots and a list |
 
 One clock drives everything in a scene: CSS keyframes, numbers that count up, and charts that draw behind a moving head while the price above follows it. The web player and the renderer use the same clock, so the MP4 is the page, frame for frame. The soundtrack is synthesised per clip from its cue sheet, with no samples.
 
-Two effects draw themselves from that same clock (`public/fx.js` holds the math both the page and the build use). The race chart grows each line behind its head while the scale opens as the field spreads. The ride is a plain 2D canvas with its own perspective projection, no WebGL, so it renders the same on a laptop and on the server; a still of it on the site falls back to the flat chart.
+Three effects draw themselves from that same clock (`public/fx.js` holds the math both the page and the build use). The race chart grows each line behind its head while the scale opens as the field spreads. The swarm moves every card from a seeded place in the field to its cell of the mark, so the same day always scatters the same way and a still shows the field without any script. The ride is a plain 2D canvas with its own perspective projection, no WebGL, so it renders the same on a laptop and on the server; a still of it on the site falls back to the flat chart.
 
 Adding a template is one file in `src/ui/` that exports `rundown`, `scene`, `poster` and `sound`, plus one line in `src/ui/clips.mjs`.
 
@@ -68,7 +71,7 @@ The rules live in one place, `RULES` in `src/collect.mjs`, and the recap is a pu
 - **Ghost volume**: take the 60 busiest Solana pools by 24h volume. A pool is drained when its reserve is under $1,000. The headline is the share of those 60 pools' volume that went through drained pools.
 - **New pools**: under 48 hours old, at least $10K in the pool, two sided trading (sells are at least a tenth of buys), one pool per token, ranked by unique buyers in 24 hours. The list is drawn from the 60 most traded new pools.
 - **Lead**: each finding gets a score and the highest one leads. Ghost volume qualifies at a share of 50% or more and scores 60 plus 0.4 per point of share. The mover scores 2.5 per percent moved, capped at 100. SOL scores 10 per percent moved. So a token needs to move about 37% to outrank a typical ghost volume day, and SOL about 9%.
-- **Rundown**: Daily is always 60 seconds. A scene with no data is dropped and its seconds go to the SOL scene. Spotlight is always 20 seconds and Top 5 always 30; Race is 20, Versus, Board and Ride 15, Flash 10.
+- **Rundown**: Daily is always 60 seconds. A scene with no data is dropped and its seconds go to the SOL scene. Spotlight is always 20 seconds and Top 5 always 30; Race and Paper are 20, Chat 16, Versus, Board, Ride and Swarm 15, Flash 10. A day rebuilt from price history has no pools, so Swarm shows only SOL and the movers there and Paper splits the month into up and down days instead of the pool volume.
 - **Percent charts**: Race and Versus plot change in percent, so they only take a token's own 24 hour chart. The megafilter sparkline lags by a few hours (on one day it implied 33.8% for a token the API reported at 21.3%), so it is used for shapes only. Each line is the token's real path, pinned at its end to the 24 hour change the API reports, so a clip never shows two numbers for one move. A day whose movers lack that chart gets no Race and no Versus.
 
 ## History
@@ -88,7 +91,7 @@ Needs Node 20.12 or newer, ffmpeg, and Google Chrome (used headless for renderin
 ```bash
 npm install
 cp .env.example .env        # add your CoinGecko API key
-npm run daily               # collect, build the site, render the clips (about 4 minutes)
+npm run daily               # collect, build the site, render the clips (about 5 minutes)
 npm run serve               # preview at http://127.0.0.1:4173
 ```
 

@@ -74,6 +74,28 @@
     /* effects with their own drawing: fx(el, config, scene) returns draw(seconds into the scene) */
     const M = window.RecapFX, UP = '#14F195', DOWN = '#FF6B4A', BG = [10, 10, 11];
     const FXD = {
+      // a field of cards adrift in depth that fly together into a grid, turn solid in a wave, and give way to the drawn mark.
+      // Each card's own place in the page is its place in the grid; the math is in fx.js, shared with the build
+      swarm(el, c) {
+        const cards = $$('[data-c]', el), B = cards.map((x) => $('[data-b]', x)), grid = $('[data-grid]', el), mark = $('[data-mark]', el);
+        cards.forEach((x, i) => { x.style.zIndex = String(20 + Math.round(c.cards[i].z * 10)); });
+        let was = -1;
+        return (t) => {
+          const tt = Math.max(0, t - c.at);
+          if (tt === was) return;
+          was = tt;
+          c.cards.forEach((k, i) => {
+            const g = M.swarmAt(c, k, tt), far = Math.max(0, Math.abs(k.z) - 0.7) * (1 - g.b);
+            cards[i].style.transform = `translate(${g.x.toFixed(1)}px, ${g.y.toFixed(1)}px) rotate(${g.r.toFixed(2)}deg) scale(${g.s.toFixed(3)})`;
+            cards[i].style.filter = far > 0.02 ? `blur(${(far * c.blur).toFixed(1)}px)` : '';
+            cards[i].style.opacity = (1 - Math.max(0, -k.z) * 0.45 * (1 - g.b)).toFixed(3);
+            B[i].style.opacity = clamp((tt - c.solid - k.w) / 0.3).toFixed(3);
+          });
+          const sw = clamp((tt - c.swap) / 0.4), e = out3(sw);
+          grid.style.opacity = (1 - sw).toFixed(3);
+          mark.style.opacity = sw.toFixed(3); mark.style.transform = `scale(${(0.94 + 0.06 * e).toFixed(4)})`;
+        };
+      },
       // lines racing through 24 hours; the math is in fx.js, shared with the build
       race(el, c, sc) {
         const q = (a, root = el) => $$(a, root), lines = q('[data-l]'), ties = q('[data-k]'), dots = q('[data-d]'), tags = q('[data-t]'), vals = q('[data-v]'), zero = $('[data-zero]', el);
