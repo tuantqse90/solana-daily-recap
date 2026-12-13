@@ -1,0 +1,23 @@
+{
+  "name": "solana-daily-recap",
+  "version": "1.0.0",
+  "description": "Solana in 60 seconds: a daily recap site, vertical video and thread generated from CoinGecko API data.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20.12" },
+  "bin": { "recap": "bin/recap.mjs" },
+  "scripts": {
+    "daily": "node bin/recap.mjs run",
+    "collect": "node bin/recap.mjs collect",
+    "site": "node bin/recap.mjs site",
+    "video": "node bin/recap.mjs video",
+    "shots": "node bin/recap.mjs shots",
+    "serve": "node bin/recap.mjs serve",
+    "studio": "node bin/recap.mjs studio",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}
