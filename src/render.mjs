@@ -11,6 +11,8 @@ import { soundtrack } from './audio.mjs';
 
 async function launch() {
   const args = ['--force-color-profile=srgb', '--hide-scrollbars', '--font-render-hinting=none', '--disable-lcd-text'];
+  // CI runners often cannot start Chrome's sandbox; the renderer only ever opens this project's own pages on localhost
+  if (process.env.CI) args.push('--no-sandbox');
   const tries = [process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH }, { channel: 'chrome' }, { channel: 'chromium' }, {}].filter(Boolean);
   let last;
   for (const t of tries) { try { return await chromium.launch({ ...t, args }); } catch (e) { last = e; } }

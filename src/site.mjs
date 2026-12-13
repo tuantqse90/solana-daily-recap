@@ -42,7 +42,8 @@ export function buildSite({ siteUrl = process.env.SITE_URL || '', log = () => {}
     page(d + 'watch.html', { title: `Watch: Solana in 60 seconds, ${m.date.short}`, desc, image, body: () => watchPage(m) });
     page(d + 'frame.html', { title: 'Frame', body: () => framePage(m), head: '<meta name="robots" content="noindex">\n<style>body{overflow:hidden}</style>\n' });
     for (const id of ['lead', 'ghost']) page(d + `card-${id}.html`, { title: 'Card', scripts: false, body: () => cardPage(m, id), head: '<meta name="robots" content="noindex">\n' });
-    const { latest: _, ...open } = m;
+    // the public JSON carries the recap, not the Studio's bookkeeping
+    const { latest: _, stale, published, linesAuto, ...open } = m;
     write(d + 'recap.json', JSON.stringify(open));
     write(d + 'thread.txt', m.thread.map((p) => p.text).join('\n\n') + '\n');
     if (m === latest) {

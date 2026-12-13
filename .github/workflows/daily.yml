@@ -27,10 +27,11 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Collect, build, render
-        run: npm run daily
+        run: |
+          export SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          npm run daily
         env:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
-          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
       - name: Keep the day's numbers in the repo
         run: |
           git config user.name "github-actions[bot]"

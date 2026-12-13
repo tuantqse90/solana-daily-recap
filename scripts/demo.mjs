@@ -1,0 +1,104 @@
+// Records the walkthrough video of the product itself: every frame is a screenshot of the real pages,
+// driven by a script, so it can be re-made after any change.   node scripts/demo.mjs  ->  out/demo.mp4
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { chromium } from 'playwright-core';
+import '../src/env.mjs';
+import { ROOT } from '../src/env.mjs';
+import { studio } from '../src/studio.mjs';
+import { listDays, loadDay, OUT } from '../src/site.mjs';
+import { rundown } from '../src/ui/video.mjs';
+
+const FPS = 30, W = 1920, H = 1080, iso = listDays().pop(), m = loadDay(iso), list = rundown(m), at = (k) => list.find((s) => s.key === k);
+const srv = await studio({ port: 0, log: () => {} });
+const browser = await chromium.launch({ channel: 'chrome', args: ['--force-color-profile=srgb', '--hide-scrollbars'] });
+const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+const cdp = await page.context().newCDPSession(page);
+const out = path.join(OUT, 'demo.mp4'), silent = path.join(OUT, 'demo-silent.mp4');
+const enc = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', silent], { stdio: ['pipe', 'inherit', 'inherit'] });
+const closed = new Promise((ok) => enc.on('close', ok));
+let total = 0;
+const snap = async () => { const buf = Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 94, optimizeForSpeed: true })).data, 'base64'); if (!enc.stdin.write(buf)) await new Promise((r) => enc.stdin.once('drain', r)); total++; };
+// run fn(progress 0..1) for a number of seconds of video, one screenshot per frame
+const run = async (sec, fn = () => {}) => { const n = Math.round(sec * FPS); for (let i = 0; i < n; i++) { await fn(n > 1 ? i / (n - 1) : 1, i); await snap(); } };
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const cap = (text) => page.evaluate((t) => {
+  let el = document.getElementById('demo-cap');
+  if (!el) { el = document.createElement('div'); el.id = 'demo-cap'; el.style.cssText = "position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:99999;max-width:1500px;padding:16px 30px;border-radius:18px;background:#F4F2EC;color:#0A0A0B;font:600 30px/1.25 'Geist',system-ui,sans-serif;letter-spacing:-0.01em;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.5)"; document.body.appendChild(el); }
+  el.textContent = t; el.style.display = t ? 'block' : 'none';
+}, text);
+const go = async (p, caption = '') => { await page.goto(srv.url + p, { waitUntil: 'networkidle' }); await page.evaluate(() => document.fonts.ready); await page.addStyleTag({ content: 'html{scroll-behavior:auto!important}' }); await cap(caption); };
+const scroll = (y) => page.evaluate((v) => window.scrollTo(0, v), y);
+const top = (sel) => page.evaluate((s) => Math.max(0, document.querySelector(s).getBoundingClientRect().top + scrollY - 40), sel);
+const card = async (big, small) => { await page.setContent(`<base href="${srv.url}"><link rel="stylesheet" href="site.css"><body style="margin:0;height:100vh;display:flex;flex-direction:column;justify-content:center;gap:28px;padding:0 160px;background:#0A0A0B;color:#F4F2EC;font-family:'Geist',sans-serif"><div style="display:flex;align-items:center;gap:20px"><img src="img/sol.png" style="width:64px;height:64px;border-radius:50%"><span style="font-size:40px;font-weight:800;letter-spacing:-0.02em">Daily Recap</span></div><div style="font-size:150px;line-height:.9;font-weight:900;letter-spacing:-0.05em">${big}</div><div style="font-size:44px;font-weight:500;color:#A3A19A">${small}</div></body>`, { waitUntil: 'networkidle' }); await page.evaluate(() => document.fonts.ready); };
+
+/* 1. title */
+await card('Solana in <span style="color:#14F195">60</span> seconds', 'One command. A page, a video and a thread, from CoinGecko data.');
+await run(4);
+
+/* 2. the command */
+const logLines = [`$ npm run daily`, ``, `  SOL, movers, pools, venues`, `  checking which movers are native to Solana`, `  mover of the day: ${m.mover ? m.mover.sym : 'SOL'}`, `collected ${iso} ${m.date.time}: 55 CoinGecko calls, lead "${m.lead.title} ${m.lead.big}"`, `site: 1 day, latest ${iso}`, `  cards and poster`, `  soundtrack: -16 LUFS`, `  frame 600/1800`, `  frame 1200/1800`, `  video: 1800 frames at 30 fps, 6.9 MB, 63s`, `done: dist/ is ready to deploy`];
+await page.setContent(`<base href="${srv.url}"><link rel="stylesheet" href="site.css"><body style="margin:0;height:100vh;background:#0A0A0B;display:flex;align-items:center;justify-content:center"><pre id="term" style="width:1400px;height:640px;margin:0;padding:44px 52px;border-radius:24px;background:#131316;border:1px solid #26262A;color:#F4F2EC;font:500 28px/1.6 'Geist Mono',monospace;white-space:pre-wrap;overflow:hidden"></pre></body>`, { waitUntil: 'networkidle' });
+await page.evaluate(() => document.fonts.ready);
+await cap('One command pulls the day from the CoinGecko API.');
+const cmd = logLines[0];
+await run(2.2, (t) => page.evaluate((s) => (document.getElementById('term').textContent = s + '█'), cmd.slice(0, Math.round(t * cmd.length))));
+for (let i = 2; i < logLines.length; i++) { if (i === 8) await cap('It builds the site and renders the video. About 90 seconds, end to end.'); await page.evaluate((s) => (document.getElementById('term').textContent = s), logLines.slice(0, i + 1).join('\n')); await run(i === logLines.length - 1 ? 2 : 0.7); }
+
+/* 3. the page */
+await go('index.html', 'The page. The lead is picked by rule. Today it is ghost volume.');
+await run(4.5);
+const stops = [['#pulse', 'SOL, with 24 hours and 30 days of context.', 3], ['#movers', 'Movers: Solana native tokens from the coins megafilter.', 4], ['#ghost', `${m.ghost.dead} of the ${m.ghost.total} busiest pools are drained. Most of the volume runs through them.`, 5], ['#pools', 'New pools that still hold liquidity, ranked by unique buyers.', 3.5], ['#venues', 'Where the volume trades.', 3]];
+let y0 = 0;
+for (const [sel, text, hold] of stops) { if (!(await page.$(sel))) continue; const y1 = await top(sel); await run(1.1, (t) => scroll(y0 + (y1 - y0) * ease(t))); await cap(text); await run(hold); y0 = y1; }
+
+/* 4. the video, playing in the page */
+await go(`d/${iso}/watch.html`, 'The video. 60 seconds, vertical, with sound.');
+await page.evaluate(() => window.recap.ready);
+const play = async (from, sec) => run(sec, (t, i) => page.evaluate((ms) => window.recap.seek(ms), (from + i / FPS) * 1000));
+await play(0, at('pulse').start + 6);
+await cap('Every frame is the same HTML as the site, rendered to MP4 by headless Chrome.');
+if (at('gainers')) await play(at('gainers').start, 5);
+if (at('ghost')) await play(at('ghost').start, 7);
+if (at('pools')) await play(at('pools').start, 4);
+
+/* 5. story */
+if (m.mover) { await go(`d/${iso}/story.html`, `The mover of the day. Only ${m.mover.onShare} of its volume traded on Solana DEXes.`); await run(4); await page.click('[data-range=month]'); await run(2.5); const y = await top('main section:nth-of-type(2)'); await run(1, (t) => scroll(y * ease(t))); await cap('Context comes from CoinGecko Coin Insights and onchain pool data.'); await run(3.5); }
+
+/* 6. thread */
+await go(`d/${iso}/thread.html`, 'The thread. Six posts and two share cards, ready to paste.');
+await run(3); await page.click('main button[data-copy]:not([aria-label])'); await run(2.5);
+
+/* 7. embed */
+await go('embed/', 'Widgets for any site, always on the latest recap.');
+await run(2.5); await page.click('[data-widget=ghost]'); await page.waitForTimeout(500); await run(2); await page.click('[data-theme-pick=light]'); await page.waitForTimeout(500); await run(2.5);
+
+/* 8. studio: fix a line, render, publish */
+await go('studio/', 'Studio. Pick a scene, fix its line.');
+await page.waitForTimeout(3500); await run(2);
+const key = at('losers') ? 'losers' : 'pulse', slotLine = `${m.losers[0] ? m.losers[0].sym : 'SOL'} gave back the most today.`;
+await page.click(`[data-key=${key}]`); await run(3.5);
+await page.click('#line'); await page.fill('#line', '');
+for (let i = 1; i <= slotLine.length; i++) { await page.fill('#line', slotLine.slice(0, i)); await snap(); await snap(); }
+await page.waitForTimeout(1600); await run(3.5);
+await cap('Render again. This part is sped up: the real render takes about a minute.');
+await page.click('#cta');
+for (let i = 0; i < 600; i++) { await snap(); await snap(); await page.waitForTimeout(350); const st = await page.textContent('#status'); if (st === 'Rendered' || /failed/.test(st)) break; }
+await run(1.5); await cap('Publish. The site is static, so it deploys anywhere.');
+await page.click('#cta'); await page.waitForTimeout(1200); await run(3.5);
+
+/* 9. end */
+await card('Back <span style="color:#14F195">tomorrow</span>', 'Powered by CoinGecko API');
+await run(4);
+
+enc.stdin.end(); await closed;
+// put the day's line back the way the data wrote it, so the published recap is untouched by the demo
+await fetch(srv.url + 'api/line', { method: 'POST', headers: { 'content-type': 'application/json', 'x-recap': '1' }, body: JSON.stringify({ key, text: null }) });
+await browser.close(); srv.server.close();
+// soundtrack: the recap's own track, looped under the walkthrough and faded out
+const dur = total / FPS, track = path.join(OUT, iso, 'recap.m4a');
+const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', silent, '-stream_loop', '-1', '-i', track, '-t', String(dur), '-af', `volume=0.6,afade=t=in:d=0.5,afade=t=out:st=${(dur - 2).toFixed(2)}:d=2`, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out], { stdio: 'inherit' });
+if (r.status === 0) fs.rmSync(silent, { force: true });
+console.log(`demo: ${out}  ${dur.toFixed(1)}s, ${(fs.statSync(out).size / 1e6).toFixed(1)} MB`);
+process.exit(0);
