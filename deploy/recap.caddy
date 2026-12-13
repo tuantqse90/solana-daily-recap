@@ -1,0 +1,8 @@
+# Solana Daily Recap: static files in /opt/solana-daily-recap/site
+recap.example.com {
+	encode zstd gzip
+	root * /opt/solana-daily-recap/site
+	@media path *.mp4 *.m4a *.woff2
+	header @media Cache-Control "public, max-age=86400"
+	file_server
+}

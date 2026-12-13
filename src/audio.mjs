@@ -1,10 +1,11 @@
-// The soundtrack, synthesised from the rundown so every hit lands on a cut or on a row sliding in.
-// No samples and no licences: a pad, a soft pulse, and small notes for the things that appear on screen.
+// The soundtrack, synthesised from a clip's cue sheet so every hit lands on a cut or on something appearing on screen.
+// No samples and no licences: a pad, a soft pulse, and small notes for the things that appear.
 const SR = 48000, TAU = Math.PI * 2;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
-export function soundtrack(list, m) {
-  const DUR = list.reduce((a, s) => a + s.dur, 0), N = SR * DUR;
+// spec = { dur, cuts: [seconds], bed: { padTo, arpFrom, arpTo, kickFrom, kickTo, kickEvery, hatFrom, hatTo }, cues: [{ type, t, ... }] }
+export function soundtrack(spec) {
+  const DUR = spec.dur, N = Math.round(SR * DUR), bed = spec.bed, cuts = spec.cuts || [];
   const dry = [new Float32Array(N), new Float32Array(N)], send = [new Float32Array(N), new Float32Array(N)];
   let seed = 20261213;
   const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -25,37 +26,37 @@ export function soundtrack(list, m) {
   // D minor, one chord every 4 seconds: Dm, Bb, F, C
   const CH = [{ root: 73.42, tones: [293.66, 349.23, 440.0] }, { root: 58.27, tones: [233.08, 293.66, 349.23] }, { root: 87.31, tones: [220.0, 261.63, 349.23] }, { root: 65.41, tones: [196.0, 261.63, 329.63] }];
   const chord = (t) => CH[Math.floor(t / 4) % 4];
-  const by = (k) => list.find((s) => s.key === k), outro = by('outro').start, drumsFrom = by('pulse').start, hatsFrom = list[2] ? list[2].start : drumsFrom;
 
   // pad
-  for (let b = 0; b * 4 < outro; b++) CH[b % 4].tones.forEach((f, k) => { const o = osc(), o2 = osc('tri'), o3 = osc(), lp = svf(); voice(b * 4 - 0.3, 4.9, (t, len) => lp(o(f) * 0.6 + o2(f * 1.003) * 0.3 + o3(f / 2) * 0.35, 1400, 0.9).lp * win(t, len, 0.9, 1.3), { gain: 0.055, pan: [-0.5, 0.5, 0][k], rev: 0.7 }); });
+  for (let b = 0; b * 4 < bed.padTo; b++) CH[b % 4].tones.forEach((f, k) => { const o = osc(), o2 = osc('tri'), o3 = osc(), lp = svf(); voice(b * 4 - 0.3, 4.9, (t, len) => lp(o(f) * 0.6 + o2(f * 1.003) * 0.3 + o3(f / 2) * 0.35, 1400, 0.9).lp * win(t, len, 0.9, 1.3), { gain: 0.055, pan: [-0.5, 0.5, 0][k], rev: 0.7 }); });
   // arpeggio, eighth notes
-  for (let t = 0.5; t < outro - 0.1; t += 0.25) { const c = chord(t), k = [0, 1, 2, 1][Math.round(t / 0.25) % 4]; note(t, c.tones[k] * 2, t < drumsFrom ? 0.024 : 0.032, 0.11, (Math.round(t / 0.25) % 2 ? 0.4 : -0.4), 0.75); }
-  // pulse: soft kick and bass on every second, hats on the off beats
-  for (let t = drumsFrom; t < outro - 0.01; t += 1) {
-    const cut = list.some((s) => Math.abs(s.start - t) < 0.01), c = chord(t), o = osc(), o2 = osc();
-    kick(t, cut ? 0.22 : 0.12);
-    voice(t, 0.9, (tt) => (o(c.root) + 0.7 * o2(c.root * 2)) * Math.exp(-tt / 0.32) * clamp(tt / 0.006), { gain: 0.085 });
+  for (let t = bed.arpFrom; t < bed.arpTo; t += 0.25) { const c = chord(t), k = [0, 1, 2, 1][Math.round(t / 0.25) % 4]; note(t, c.tones[k] * 2, t < bed.kickFrom ? 0.024 : 0.032, 0.11, (Math.round(t / 0.25) % 2 ? 0.4 : -0.4), 0.75); }
+  // pulse: soft kick and bass on the beat (kickEvery 1 = one a second, 0.5 = double time), hats on the off beats
+  const beat = bed.kickEvery || 1;
+  for (let t = bed.kickFrom; t < bed.kickTo - 0.01; t += beat) {
+    const cut = cuts.some((x) => Math.abs(x - t) < 0.01), whole = Math.abs(t - Math.round(t)) < 0.01, c = chord(t), o = osc(), o2 = osc();
+    kick(t, cut ? 0.22 : whole ? 0.12 : 0.07);
+    if (whole) voice(t, 0.9, (tt) => (o(c.root) + 0.7 * o2(c.root * 2)) * Math.exp(-tt / 0.32) * clamp(tt / 0.006), { gain: 0.085 });
   }
-  for (let t = hatsFrom + 0.25; t < outro - 0.1; t += 0.5) tick(t, 0.024, 7500, 0.25);
+  for (let t = bed.hatFrom; t < bed.hatTo; t += 0.5) tick(t, 0.024, 7500, 0.25);
   // cuts
-  for (const s of list.slice(1)) whoosh(s.start - 0.5, 0.5, 0.075);
-  kick(0.15, 0.24, 0.22);
+  for (const t of cuts) whoosh(t - 0.5, 0.5, 0.075);
 
   // what appears on screen
-  const up = [587.33, 698.46, 783.99, 880.0, 1046.5], rows = (s, n, scale) => { for (let j = 0; j < n; j++) note(s.start + 0.15 + j * 0.12, scale[j % scale.length], 0.075, 0.2, -0.4 + j * 0.2); };
-  const draw = (s, rising) => { glide(s.start + 0.3, 1.3, rising ? 220 : 440, rising ? 440 : 220, 0.04); note(s.start + 1.5, rising ? 880 : 440, 0.075, 0.3); };
-  if (by('pulse')) draw(by('pulse'), m.sol.up);
-  if (by('gainers')) rows(by('gainers'), m.gainers.length, up);
-  if (by('mover')) draw(by('mover'), m.mover.up);
-  if (by('losers')) rows(by('losers'), m.losers.length, [...up].reverse());
-  if (by('pools')) rows(by('pools'), m.pools.length, [880.0, 880.0, 1046.5, 880.0, 1174.66]);
-  if (by('ghost')) {
-    const s = by('ghost');
-    m.ghost.cells.forEach((live, j) => { const t = s.start + 0.2 + j * 0.02, pan = -0.8 + (j % 10) * 0.18; if (live) note(t, 1760, 0.045, 0.09, pan, 0.6); else tick(t, 0.07, 420, pan); });
-    kick(s.start + 1.5, 0.3, 0.3); note(s.start + 1.5, 146.83, 0.1, 0.5);
-  }
-  [587.33, 880.0, 1174.66].forEach((f, k) => note(outro + 0.1 + k * 0.08, f, 0.09, 0.45, -0.3 + k * 0.3, 0.9));
+  const SCALE = { up: [587.33, 698.46, 783.99, 880.0, 1046.5], down: [1046.5, 880.0, 783.99, 698.46, 587.33], flat: [880.0, 880.0, 1046.5, 880.0, 1174.66] };
+  const cue = {
+    hit: (c) => { kick(c.t, c.gain || 0.24, c.low ? 0.3 : 0.22); if (c.low) note(c.t, 146.83, 0.1, 0.5); },
+    rows: (c) => { for (let j = 0; j < c.n; j++) note(c.t + j * (c.gap || 0.12), SCALE[c.scale][j % 5], 0.075, 0.2, -0.4 + j * 0.2); },
+    draw: (c) => { glide(c.t, c.len, c.rising ? 220 : 440, c.rising ? 440 : 220, 0.04); note(c.t + c.len, c.rising ? 880 : 440, 0.075, 0.3); },
+    dots: (c) => c.cells.forEach((live, j) => { const t = c.t + j * 0.02, pan = -0.8 + (j % 10) * 0.18; if (live) note(t, 1760, 0.045, 0.09, pan, 0.6); else tick(t, 0.07, 420, pan); }),
+    chime: (c) => [587.33, 880.0, 1174.66].forEach((f, k) => note(c.t + k * 0.08, f, 0.09, 0.45, -0.3 + k * 0.3, 0.9)),
+    // a number counting up: quick soft ticks that speed up, then the note it lands on
+    count: (c) => { for (let k = 0, t = 0; t < c.len; k++, t += Math.max(0.035, 0.11 - k * 0.006)) tick(c.t + t, 0.03, 5200, k % 2 ? 0.3 : -0.3); note(c.t + c.len, c.rising ? 1174.66 : 587.33, 0.06, 0.25); },
+    // one step of a countdown: the note climbs (or falls) with each rank
+    step: (c) => { const sc = SCALE[c.rising ? 'up' : 'down']; note(c.t, sc[Math.min(4, Math.round(c.k * 4 / Math.max(1, c.of - 1)))], 0.085, 0.3); },
+    riser: (c) => { whoosh(c.t, c.len, 0.11); glide(c.t, c.len, 220, 660, 0.035); },
+  };
+  for (const c of spec.cues) cue[c.type](c);
 
   // reverb: Schroeder, 6 combs and 3 allpasses per side
   const reverb = (x, off) => {

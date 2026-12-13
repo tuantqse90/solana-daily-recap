@@ -15,8 +15,8 @@ export const VENUES = [
 ];
 
 // tokens that track something else are not movers
-const SKIP = /stablecoin|wrapped|bridged|liquid stak|tokenized|rehypothecated|synthetic/i;
-const DETAIL = { localization: false, tickers: false, community_data: false, developer_data: false, sparkline: false };
+export const SKIP = /stablecoin|wrapped|bridged|liquid stak|tokenized|rehypothecated|synthetic/i;
+export const DETAIL = { localization: false, tickers: false, community_data: false, developer_data: false, sparkline: false };
 
 export async function collect(cg, log = () => {}) {
   const snapshot = new Date().toISOString();
@@ -45,8 +45,8 @@ export async function collect(cg, log = () => {}) {
   };
   const [gainers, losers] = await Promise.all([native(up, true), native(down, false)]);
 
-  // the mover of the day: biggest native gainer, or the biggest loser on a day with no gainers
-  const lead = gainers[0] || losers[0] || null;
+  // the mover of the day: the biggest move in either direction, so a crash day leads with its biggest loser
+  const lead = [gainers[0], losers[0]].filter(Boolean).sort((a, b) => Math.abs(b.m.price_change_percentage_24h) - Math.abs(a.m.price_change_percentage_24h))[0] || null;
   let mover = null;
   if (lead) {
     log('mover of the day: ' + lead.m.symbol.toUpperCase());

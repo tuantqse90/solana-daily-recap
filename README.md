@@ -1,14 +1,31 @@
 # Solana Daily Recap
 
-Solana in 60 seconds. One command pulls the day from the CoinGecko API and ships three things from the same numbers:
+Solana in 60 seconds. One command pulls the day from the CoinGecko API and ships the same numbers four ways:
 
 - a **web page** with the day's lead, SOL, movers, ghost volume, new pools and venues
-- a **60 second vertical video** (1080 x 1920 MP4 with sound), rendered frame by frame from the same HTML
+- **three vertical clips** (1080 x 1920 MP4 with sound), rendered frame by frame from the same HTML
 - a **thread** of six posts with two share cards, ready to paste
+- **embeds** and open JSON for anyone who wants the numbers on their own page
 
 Nothing is typed by hand and no sentence is written by a language model. Every number on screen comes from a CoinGecko endpoint, every line of script is assembled from those numbers by plain code, and the full recap of each day is published as JSON next to its page.
 
+**Live: https://recap.nerfdev.com**
+
 <!-- LINKS -->
+
+## The clips
+
+Each clip is a template: a list of scenes, a cue sheet for the soundtrack and a poster frame. A day gets every template its data can fill.
+
+| Clip | Length | What it shows |
+| --- | --- | --- |
+| Daily | 1:00 | Title, SOL, gainers, the mover, losers, ghost volume, new pools |
+| Spotlight | 0:20 | The mover of the day: the move, its 24 hours, its 30 days, how much traded |
+| Top 5 | 0:30 | A countdown of the five biggest gainers (the losers, on a day with fewer than three gainers) |
+
+One clock drives everything in a scene: CSS keyframes, numbers that count up, and charts that draw behind a moving head while the price above follows it. The web player and the renderer use the same clock, so the MP4 is the page, frame for frame. The soundtrack is synthesised per clip from its cue sheet, with no samples.
+
+Adding a template is one file in `src/ui/` that exports `rundown`, `scene`, `poster` and `sound`, plus one line in `src/ui/clips.mjs`.
 
 ## The idea
 
@@ -18,11 +35,11 @@ The lead is picked by rule each day. The finding that started the project is **g
 
 ## How the CoinGecko API is used
 
-All data comes from the CoinGecko API (pro base URL, one key in `.env`). A daily run makes about 55 calls.
+All data comes from the CoinGecko API (pro base URL, one key in `.env`). A daily run makes about 55 calls; rebuilding ten past days makes about 330, once.
 
 | Section | Endpoint | What it gives |
 | --- | --- | --- |
-| Pulse | `/coins/markets`, `/coins/solana/market_chart` | SOL price, 24h, 7d and 30d change, volume, market cap, the 24h line, 30 days of history for the archive |
+| Pulse | `/coins/markets`, `/coins/solana/market_chart` | SOL price, 24h, 7d and 30d change, volume, market cap, the 24h line, 30 days of history |
 | Movers | `/coins/megafilter` | Tokens on the Solana platform above $20M market cap and $1.5M daily volume, sorted by 24h change, both directions, with sparklines |
 | Movers | `/coins/{id}` | Keeps only tokens whose home chain is Solana and drops stablecoins, wrapped and staked assets |
 | Mover of the day | `/coins/{id}/market_chart` | 24h and 30 day price lines |
@@ -31,6 +48,7 @@ All data comes from the CoinGecko API (pro base URL, one key in `.env`). A daily
 | Ghost volume | `/onchain/networks/solana/pools` | The 60 busiest Solana pools by 24h volume, with their reserves and age |
 | New pools | `/onchain/pools/megafilter` | Solana pools under 48 hours old that still hold at least $10K, known honeypots removed |
 | Venues | `/exchanges/{id}`, `/simple/price` | 24h volume of the Solana DEXes listed on CoinGecko |
+| History | `/coins/megafilter`, `/coins/{id}`, `/coins/{id}/market_chart` | Hourly price, market cap and volume for every native Solana token, to rebuild past days |
 
 Attribution is on every surface: "Powered by CoinGecko API" in the footer of every page and widget, "Source: CoinGecko" on every video frame and in the thread.
 
@@ -38,11 +56,21 @@ Attribution is on every surface: "Powered by CoinGecko API" in the footer of eve
 
 The rules live in one place, `RULES` in `src/collect.mjs`, and the recap is a pure function of the API responses (`src/model.mjs`). The same input always gives the same recap.
 
-- **Movers**: Solana native tokens with market cap above $20M and 24h volume above $1.5M. Top five up and top five down by 24h change. The mover of the day is the biggest gainer.
+- **Movers**: Solana native tokens with market cap above $20M and 24h volume above $1.5M. Top five up and top five down by 24h change. The mover of the day is the biggest move in either direction, so a crash day leads with its biggest loser.
 - **Ghost volume**: take the 60 busiest Solana pools by 24h volume. A pool is drained when its reserve is under $1,000. The headline is the share of those 60 pools' volume that went through drained pools.
 - **New pools**: under 48 hours old, at least $10K in the pool, two sided trading (sells are at least a tenth of buys), one pool per token, ranked by unique buyers in 24 hours. The list is drawn from the 60 most traded new pools.
 - **Lead**: each finding gets a score and the highest one leads. Ghost volume qualifies at a share of 50% or more and scores 60 plus 0.4 per point of share. The mover scores 2.5 per percent moved, capped at 100. SOL scores 10 per percent moved. So a token needs to move about 37% to outrank a typical ghost volume day, and SOL about 9%.
-- **Rundown**: the video is always 60 seconds. A scene with no data is dropped and its seconds go to the SOL scene.
+- **Rundown**: Daily is always 60 seconds. A scene with no data is dropped and its seconds go to the SOL scene. Spotlight is always 20 seconds and Top 5 always 30.
+
+## History
+
+`/history/` lists every clip of every day, with a filter per template, above 30 days of SOL.
+
+The daily job only knows the day it runs on, so `npm run backfill` rebuilds the days before the first recap from CoinGecko's hourly history. For each past day it takes every native Solana token as it stood at 23:00 UTC, applies the same bar as the live job, and ranks the same way. Those days get Spotlight and Top 5.
+
+What history cannot give is left out, not estimated: pool reserves (ghost volume), new pools and venue volumes only exist as a live snapshot, so a rebuilt day has no Daily clip and no pool sections. Every rebuilt day is marked "Rebuilt from price history" on its page and carries `"backfill": true` in its JSON.
+
+One caveat: the token list comes from today's market (tokens above $5M market cap and $150K volume now). A token that has fallen below that since then is missing from its old days.
 
 ## Run it
 
@@ -51,7 +79,7 @@ Needs Node 20.12 or newer, ffmpeg, and Google Chrome (used headless for renderin
 ```bash
 npm install
 cp .env.example .env        # add your CoinGecko API key
-npm run daily               # collect, build the site, render the video (about 90 seconds)
+npm run daily               # collect, build the site, render the three clips (about 2 minutes)
 npm run serve               # preview at http://127.0.0.1:4173
 ```
 
@@ -60,7 +88,8 @@ Other commands:
 ```bash
 npm run collect             # only pull today's numbers into data/days/
 npm run site                # only build the static site into dist/
-npm run video               # only render the MP4, cards and poster
+npm run video               # only render clips, cards and posters (-- --date 2026-12-13, --clip top5, --all)
+npm run backfill            # rebuild earlier days from price history and render them (-- --days 10)
 npm run studio              # open the Studio at http://127.0.0.1:4174/studio/
 npm test
 ```
@@ -69,15 +98,20 @@ The megafilter and Coin Insights endpoints need a paid CoinGecko plan (Analyst o
 
 ## Studio
 
-`npm run studio` opens a local page for the person running the recap. Pick a scene in the rundown, see it play, rewrite its line, and press Render. Publish builds `dist/`, and runs `PUBLISH_CMD` from `.env` if you set one. The Studio listens on 127.0.0.1 only.
+`npm run studio` opens a local page for the person running the recap. Pick a clip and a scene, see it play, rewrite a line of the Daily script, and press Render. Publish builds `dist/`, and runs `PUBLISH_CMD` from `.env` if you set one. The Studio listens on 127.0.0.1 only.
 
 ## Deploy
 
-The site is static. `.github/workflows/daily.yml` runs every day at 23:30 UTC: it collects, renders, commits the day's JSON and logos to `data/days/`, and publishes `dist/` to the `gh-pages` branch. Videos of earlier days stay on the branch, so only the new day is rendered.
+The site is static files; only the nightly job needs a machine.
 
-1. Add the repository secret `COINGECKO_API_KEY`.
-2. In Settings, Pages, serve from the `gh-pages` branch.
-3. Run the workflow once from the Actions tab.
+**A server with Docker and Caddy** (how the live site runs). `deploy/deploy.sh` copies the code, the days and their media to the server, builds one image (Node, the Chromium that matches playwright-core, ffmpeg), rebuilds the site inside it, adds the site to Caddy, and installs a systemd timer. Every day at 23:30 UTC the timer runs the job in a container: snapshot, render, publish. The API key lives in the server's own `.env`, mode 600.
+
+```bash
+RECAP_HOST=my-server RECAP_DOMAIN=recap.example.com deploy/deploy.sh
+RECAP_HOST=my-server deploy/pull.sh     # bring the server's days and media back before working on them locally
+```
+
+**GitHub Pages**. `.github/workflows/daily.yml` does the same on a schedule: it collects, renders, commits the day's JSON and logos to `data/days/`, and publishes `dist/` to the `gh-pages` branch. Add the repository secret `COINGECKO_API_KEY`, serve Pages from `gh-pages`, and run the workflow once.
 
 ## Embeds
 
@@ -90,25 +124,31 @@ Each day's full recap is public JSON at `/d/<date>/recap.json`, and the latest o
 ## Layout
 
 ```
-bin/recap.mjs       command line
-src/cg.mjs          CoinGecko client (key from the environment, retries, call log)
-src/collect.mjs     which endpoints are called, and the rules
-src/model.mjs       responses to recap: numbers, lead, script, thread
-src/images.mjs      copies token logos next to the recap
-src/ui/             pages and video scenes as HTML
-src/site.mjs        static site builder
-src/render.mjs      headless Chrome to MP4, cards and poster
-src/audio.mjs       the soundtrack, synthesised from the rundown
-src/studio.mjs      the Studio server
-public/             fonts, CSS, the player
-data/days/          one folder per day: recap.json and its logos
-test/               unit tests on a synthetic snapshot
+bin/recap.mjs         command line
+src/cg.mjs            CoinGecko client (key from the environment, retries, call log)
+src/collect.mjs       which endpoints are called, and the rules
+src/backfill.mjs      past days rebuilt from hourly history
+src/model.mjs         responses to recap: numbers, lead, script, thread
+src/images.mjs        copies token logos next to the recap
+src/ui/kit.mjs        the motion kit the clips share
+src/ui/clip-*.mjs     one file per clip template
+src/ui/clips.mjs      the template registry
+src/ui/pages.mjs      every page of the site
+src/site.mjs          static site builder
+src/render.mjs        headless Chrome to MP4, posters and cards
+src/audio.mjs         the soundtrack, synthesised from a cue sheet
+src/studio.mjs        the Studio server
+public/               fonts, CSS, the player
+deploy/               server image, nightly timer, Caddy block
+data/days/            one folder per day: recap.json and its logos
+test/                 unit tests on a synthetic snapshot
 ```
 
 ## Limits
 
 - Token logos come from CoinGecko and GeckoTerminal as listed there. New pool tokens are unvetted; the recap reports them, it does not endorse them.
 - Ghost volume is measured on the 60 busiest pools, not on all of Solana.
+- Rebuilt days use hourly prices, so their 24 hour lines have 25 points where a live day has 288, and their token list is today's (see History).
 - Venue volume covers the Solana DEXes that CoinGecko lists as exchanges.
 - This is market data, not advice.
 

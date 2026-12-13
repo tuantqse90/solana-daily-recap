@@ -1,0 +1,13 @@
+[Unit]
+Description=Solana Daily Recap: snapshot, render, publish
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# the box is shared: the container yields the CPU to its neighbours (cpu-shares) and is capped in CPU and memory
+ExecStart=/usr/bin/docker run --rm --name solana-daily-recap --cpus 1.5 --cpu-shares 256 --memory 3g --shm-size 1g \
+  --env-file /opt/solana-daily-recap/.env \
+  -v /opt/solana-daily-recap/data:/app/data -v /opt/solana-daily-recap/out:/app/out -v /opt/solana-daily-recap/site:/site \
+  solana-daily-recap:latest run
+TimeoutStartSec=3600

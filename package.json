@@ -12,12 +12,13 @@
     "collect": "node bin/recap.mjs collect",
     "site": "node bin/recap.mjs site",
     "video": "node bin/recap.mjs video",
+  "backfill": "node bin/recap.mjs backfill",
     "shots": "node bin/recap.mjs shots",
     "serve": "node bin/recap.mjs serve",
     "studio": "node bin/recap.mjs studio",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "playwright-core": "^1.49.0"
+    "playwright-core": "1.66.0"
   }
 }

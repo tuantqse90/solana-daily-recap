@@ -55,12 +55,15 @@ export function buildModel(raw, { siteUrl = '' } = {}) {
     const insights = (Array.isArray(raw.mover.insights) ? raw.mover.insights : []).filter((x) => t - Date.parse(x.posted_at) < 45 * 864e5).slice(0, 2).map((x) => ({ title: x.title, text: x.description, day: dayLabel(x.posted_at) }));
     mover = {
       ...item(src), d7: pct(d7), d7up: d7 >= 0, d30: pct(d30), d30up: d30 >= 0,
-      ath: px(md.ath.usd), athDay: dayLabel(md.ath_date.usd), athYear: md.ath_date.usd.slice(0, 4), off: pct(md.ath_change_percentage.usd),
       volCap: Math.round(md.total_volume.usd / md.market_cap.usd * 100) + '%', hi: px(md.high_24h.usd), lo: px(md.low_24h.usd), lo30: px(Math.min(...p30)), hi30: px(Math.max(...p30)),
-      onVol: usd(onVol), onShareN: share, onShare: (share < 10 ? share.toFixed(1) : Math.round(share)) + '%', onLiq: usd(onLiq), buys: int(buys), sells: int(sells),
-      buyW: (buys + sells ? buys / (buys + sells) * 100 : 50).toFixed(1) + '%', buyPct: Math.round(buys + sells ? buys / (buys + sells) * 100 : 50) + '%',
       pts: thin(p1, 145), pts30: thin(p30, 145), about: about.length > 30 && about.length <= 240 ? about : '', insights,
     };
+    // a day rebuilt from price history has no pool snapshot and no all time high as of that day
+    if (!raw.backfill) Object.assign(mover, {
+      ath: px(md.ath.usd), athDay: dayLabel(md.ath_date.usd), athYear: md.ath_date.usd.slice(0, 4), off: pct(md.ath_change_percentage.usd),
+      onVol: usd(onVol), onShareN: share, onShare: (share < 10 ? share.toFixed(1) : Math.round(share)) + '%', onLiq: usd(onLiq), buys: int(buys), sells: int(sells),
+      buyW: (buys + sells ? buys / (buys + sells) * 100 : 50).toFixed(1) + '%', buyPct: Math.round(buys + sells ? buys / (buys + sells) * 100 : 50) + '%',
+    });
   }
 
   /* ghost volume: the busiest pools by 24h volume, drained = almost nothing left in the pool */
@@ -93,34 +96,36 @@ export function buildModel(raw, { siteUrl = '' } = {}) {
   /* the lead: which of today's findings is the story */
   const cands = [];
   if (ghost.total && ghostShare >= 0.5) cands.push({ kind: 'ghost', score: 60 + 40 * ghostShare, scene: 5, title: 'Ghost volume', big: ghost.pct, tone: 'down', arrow: false, lede: `of the volume in Solana's ${ghost.total} busiest pools ran through pools with under ${usd(RULES.drainedBelow)} left in them.` });
-  if (mover) cands.push({ kind: 'mover', score: Math.min(100, Math.abs(mover.chg) * 2.5), scene: 3, title: mover.sym, big: mover.pct, tone: word(mover.up), arrow: true, lede: `in 24 hours, the biggest move among Solana tokens above ${usd(RULES.moverMinCap)} in market cap.` });
+  if (mover) cands.push({ kind: 'mover', score: Math.min(100, Math.abs(mover.chg) * 2.5), scene: 3, title: mover.sym, big: mover.pct, tone: word(mover.up), arrow: true, lede: `in 24 hours, the biggest move among Solana tokens above ${usd(RULES.moverMinCap).replace('.0M', 'M')} in market cap.` });
   cands.push({ kind: 'sol', score: Math.abs(sol.chg) * 10, scene: 1, title: 'SOL', big: sol.pct, tone: word(sol.up), arrow: true, lede: `on the day, to ${sol.price}.` });
   const lead = cands.sort((a, b) => b.score - a.score)[0];
 
   /* the script: one line per scene, written from the numbers */
   const g0 = gainers[0], l0 = losers[0];
-  const onchainLine = !mover ? '' : mover.onShareN < 5 ? `Only ${mover.onShare} of it traded on Solana DEXes.` : `${mover.onShare} of it traded on Solana DEXes.`;
+  const onchainLine = !mover || mover.onShare == null ? '' : mover.onShareN < 5 ? `Only ${mover.onShare} of it traded on Solana DEXes.` : `${mover.onShare} of it traded on Solana DEXes.`;
   const lines = [
     `Solana in 60 seconds. ${date.long}.`,
     `SOL is ${word(sol.up)} ${sol.pct} today and ${word(sol.d30up)} ${sol.d30} this month.`,
-    g0 ? `${g0.sym} leads the day, up ${g0.pct}.` : 'No Solana token above the bar gained today.',
-    mover ? `${mover.d30up ? 'Up' : 'Down'} ${mover.d30} in 30 days. ${onchainLine}` : '',
+    g0 ? `${g0.sym} leads the gainers, up ${g0.pct}.` : 'No Solana token above the bar gained today.',
+    mover ? `${mover.d30up ? 'Up' : 'Down'} ${mover.d30} in 30 days. ${onchainLine}`.trim() : '',
     !l0 ? 'No Solana token above the bar fell today.' : Math.abs(l0.chg) < 5 ? `Losses stayed small. ${l0.sym} fell the most.` : `${l0.sym} fell the most, down ${l0.pct}.`,
-    `${ghost.dead} of the ${ghost.total} busiest pools are drained.`,
-    pools.length ? 'These new pools still hold liquidity.' : 'No new pool kept its liquidity today.',
+    ghost.total ? `${ghost.dead} of the ${ghost.total} busiest pools are drained.` : '',
+    pools.length ? 'These new pools still hold liquidity.' : raw.backfill ? '' : 'No new pool kept its liquidity today.',
     'Back tomorrow.',
   ];
 
   /* the thread */
-  const leadLine = lead.kind === 'ghost' ? `${ghost.pct} of top pool volume was ghost volume.` : lead.kind === 'mover' ? `${ghost.dead} of the ${ghost.total} busiest pools are drained.` : `${ghost.pct} of top pool volume was ghost volume.`;
+  const ghostLine = !ghost.total ? '' : lead.kind === 'mover' ? `\n${ghost.dead} of the ${ghost.total} busiest pools are drained.` : `\n${ghost.pct} of top pool volume was ghost volume.`;
   const thread = [
-    { text: `Solana in 60 seconds, ${date.short}.\n\nSOL ${sol.price}, ${word(sol.up)} ${sol.pct} on the day.` + (g0 ? `\n${g0.sym} led, up ${g0.pct}.` : '') + `\n${leadLine}`, card: 'lead' },
+    { text: `${raw.backfill ? 'Solana Daily Recap' : 'Solana in 60 seconds'}, ${date.short}.\n\nSOL ${sol.price}, ${word(sol.up)} ${sol.pct} on the day.` + (g0 ? `\n${g0.sym} led the gainers, up ${g0.pct}.` : '') + ghostLine, card: 'lead' },
     gainers.length ? { text: 'Gainers\n\n' + gainers.map((m) => `${m.sym} up ${m.pct}`).join('\n') } : null,
-    mover ? { text: `${mover.sym} is ${word(mover.d30up)} ${mover.d30} in 30 days and sits ${mover.off} under its high.\n\n${onchainLine}` } : null,
+    mover ? { text: `${mover.sym} is ${word(mover.d30up)} ${mover.d30} in 30 days` + (mover.off ? ` and sits ${mover.off} under its high.` : '.') + (onchainLine ? `\n\n${onchainLine}` : '') } : null,
     losers.length ? { text: 'Losers\n\n' + losers.map((m) => `${m.sym} down ${m.pct}`).join('\n') } : null,
-    { text: `Ghost volume\n\n${ghost.dead} of the ${ghost.total} busiest Solana pools hold under ${usd(RULES.drainedBelow)}. ${ghost.deadVol} of ${ghost.totVol} went through them.`, card: 'ghost' },
-    pools.length ? { text: 'New pools that still hold liquidity\n\n' + pools.map((p) => `${p.sym}, ${p.buyers} buyers`).join('\n') + '\n\nSource: CoinGecko' + (siteUrl ? `\n${siteUrl}` : '') } : null,
+    ghost.total ? { text: `Ghost volume\n\n${ghost.dead} of the ${ghost.total} busiest Solana pools hold under ${usd(RULES.drainedBelow)}. ${ghost.deadVol} of ${ghost.totVol} went through them.`, card: 'ghost' } : null,
+    pools.length ? { text: 'New pools that still hold liquidity\n\n' + pools.map((p) => `${p.sym}, ${p.buyers} buyers`).join('\n') } : null,
   ].filter(Boolean);
+  // the last post names the source and, when the site has an address, links to it
+  thread[thread.length - 1].text += '\n\nSource: CoinGecko' + (siteUrl ? `\n${siteUrl}` : '');
 
-  return { v: 1, snapshot: raw.snapshot, date, lead, sol, gainers, losers, mover, ghost, pools, venues, venueTotal, history, lines, thread, rules: RULES };
+  return { v: 1, snapshot: raw.snapshot, ...(raw.backfill ? { backfill: true } : {}), date, lead, sol, gainers, losers, mover, ghost, pools, venues, venueTotal, history, lines, thread, rules: RULES };
 }

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildModel, px, usd, pct } from '../src/model.mjs';
-import { rundown, TOTAL, leadScene } from '../src/ui/video.mjs';
+import { CLIPS, clipsOf, clipById, mainClip, length, stage } from '../src/ui/clips.mjs';
+import { soundtrack } from '../src/audio.mjs';
 import { setBase } from '../src/ui/base.mjs';
-import { today, story, thread, archive, embed, widget, WIDGETS, watchPage } from '../src/ui/pages.mjs';
+import { today, story, thread, history, embed, widget, WIDGETS, watchPage, framePage } from '../src/ui/pages.mjs';
 import { makeRaw } from './fixture.mjs';
 
 test('number formats', () => {
@@ -38,7 +39,7 @@ test('mover of the day and its onchain share', () => {
   assert.equal(m.mover.buyPct, '75%');
   assert.equal(m.mover.off, '20.0%');
   assert.deepEqual(m.mover.insights.map((x) => x.title), ['AAA lists on a test venue']); // news older than 45 days is dropped
-  assert.equal(m.lines[2], 'AAA leads the day, up 25.0%.');
+  assert.equal(m.lines[2], 'AAA leads the gainers, up 25.0%.');
   assert.equal(m.lines[3], 'Up 120% in 30 days. Only 2.0% of it traded on Solana DEXes.');
 });
 
@@ -62,31 +63,113 @@ test('every post fits in 280 characters', () => {
   for (const p of buildModel(makeRaw(), { siteUrl: 'https://example.org/recap/' }).thread) assert.ok(p.text.length <= 280, p.text);
 });
 
-test('the rundown is always 60 seconds, with or without every scene', () => {
-  const full = rundown(buildModel(makeRaw()));
+const daily = clipById('daily'), spotlight = clipById('spotlight'), top5 = clipById('top5');
+const sum = (list) => list.reduce((a, s) => a + s.dur, 0);
+// a day rebuilt from price history: no pools, no venues, no all time high
+const pastRaw = () => { const r = makeRaw({ backfill: true, ghostPages: [], newPages: [], venues: [], btc: 0 }); r.mover.pools = { data: [] }; r.mover.insights = []; for (const x of [...r.gainers, ...r.losers]) { delete x.d.market_data.ath; delete x.d.market_data.ath_date; delete x.d.market_data.ath_change_percentage; } return r; };
+
+test('Daily is always 60 seconds, with or without every scene', () => {
+  const full = daily.rundown(buildModel(makeRaw()));
   assert.equal(full.length, 8);
-  assert.equal(full.reduce((a, s) => a + s.dur, 0), TOTAL);
+  assert.equal(sum(full), 60);
   const quiet = buildModel(makeRaw({ gainers: [], losers: [], mover: null, newPages: [{ data: [], included: [] }] }));
-  const list = rundown(quiet);
+  const list = daily.rundown(quiet);
   assert.deepEqual(list.map((s) => s.key), ['title', 'pulse', 'ghost', 'outro']);
-  assert.equal(list.reduce((a, s) => a + s.dur, 0), TOTAL);
-  assert.equal(list[list.length - 1].start + list[list.length - 1].dur, TOTAL);
+  assert.equal(sum(list), 60);
+  assert.equal(list[list.length - 1].start + list[list.length - 1].dur, 60);
+});
+
+test('Spotlight runs 20 seconds and Top 5 runs 30, whatever the list length', () => {
+  const m = buildModel(makeRaw());
+  assert.equal(sum(spotlight.rundown(m)), 20);
+  assert.equal(top5.ok(m), false); // two gainers and two losers: not enough for a countdown
+  const five = (sign) => ['a', 'b', 'c', 'd', 'e'].map((x, i) => ({ ...makeRaw().gainers[0], m: { ...makeRaw().gainers[0].m, id: x + sign, symbol: x + x, price_change_percentage_24h: sign * (30 - i * 5) } }));
+  for (const n of [3, 4, 5]) {
+    const list = top5.rundown(buildModel(makeRaw({ gainers: five(1).slice(0, n), mover: { ...makeRaw().mover, id: 'a1' } })));
+    assert.equal(list.length, n + 2);
+    assert.ok(Math.abs(sum(list) - 30) < 1e-9);
+    assert.deepEqual(list.slice(1, -1).map((s) => s.rank), Array.from({ length: n }, (_, i) => n - i)); // counts down to 1
+  }
+  // fewer than three gainers: the countdown switches to the losers
+  const red = buildModel(makeRaw({ gainers: [], losers: five(-1), mover: { ...makeRaw().mover, id: 'a-1' } }));
+  assert.equal(top5.pick(red).word, 'losers');
+  assert.equal(top5.rundown(red)[0].name, 'Top 5 losers');
+});
+
+test('every clip has a cue sheet that fits its length', () => {
+  const m = buildModel(makeRaw());
+  for (const c of clipsOf(m)) {
+    const list = c.rundown(m), spec = c.sound(m, list), total = sum(list);
+    assert.ok(Math.abs(spec.dur - total) < 1e-9, c.id);
+    assert.deepEqual(spec.cuts, list.slice(1).map((s) => s.start));
+    for (const cue of spec.cues) assert.ok(cue.t >= -1.5 && cue.t < total, `${c.id} ${cue.type} at ${cue.t}`);
+    const poster = c.poster(m, list);
+    assert.ok(poster > 0 && poster < total);
+  }
+  const wav = soundtrack(spotlight.sound(m, spotlight.rundown(m)))();
+  assert.equal(wav.buf.length, 44 + 20 * 48000 * 4);
 });
 
 test('a calm day leads with SOL', () => {
   const m = buildModel(makeRaw({ gainers: [], losers: [], mover: null, ghostPages: [{ data: [] }] }));
   assert.equal(m.lead.kind, 'sol');
-  assert.equal(leadScene(m), 'pulse');
+  assert.deepEqual(clipsOf(m).map((c) => c.id), ['daily']);
+});
+
+test('a day rebuilt from price history carries no pool numbers', () => {
+  const m = buildModel(pastRaw(), { siteUrl: 'https://example.org' });
+  assert.equal(m.backfill, true);
+  assert.equal(m.ghost.total, 0);
+  assert.deepEqual([m.pools.length, m.venues.length], [0, 0]);
+  assert.equal(m.mover.onShare, undefined);
+  assert.equal(m.mover.ath, undefined);
+  assert.equal(m.lead.kind, 'mover');
+  assert.equal(m.lines[3], 'Up 120% in 30 days.');
+  assert.equal(m.lines[5], '');
+  assert.ok(!m.thread.some((p) => /Ghost|pools|DEX|under its high/.test(p.text)));
+  assert.ok(m.thread[m.thread.length - 1].text.endsWith('Source: CoinGecko\nhttps://example.org'));
+  // no Daily without a live pool snapshot; Spotlight stands in as the main clip
+  assert.deepEqual(clipsOf(m).map((c) => c.id), ['spotlight']);
+  assert.equal(mainClip(m).id, 'spotlight');
+  assert.equal(spotlight.rundown(m).find((s) => s.key === 'tape').line, 'A day of volume worth 10% of its market cap.');
+});
+
+test('the mover of the day is the biggest move in either direction', async () => {
+  const { collect } = await import('../src/collect.mjs');
+  const coin = (id, chg) => ({ id, symbol: id, name: id, image: null, current_price: 1, price_change_percentage_24h: chg, total_volume: 5e6, market_cap: 5e7 });
+  const calls = [];
+  const cg = { get: async (path, q = {}) => {
+    calls.push(path);
+    if (path === '/coins/megafilter') return q.order.endsWith('desc') ? [coin('up1', 4), coin('up2', 2)] : [coin('dn1', -30), coin('dn2', -3)];
+    if (path === '/coins/markets') return [{ id: 'solana' }];
+    if (path === '/simple/price') return { bitcoin: { usd: 1 } };
+    if (path.startsWith('/exchanges/')) throw new Error('skip');
+    if (path.startsWith('/onchain/')) return { data: [] };
+    if (path === '/insights') return [];
+    if (/market_chart$/.test(path)) return { prices: [] };
+    return { asset_platform_id: 'solana', categories: [], platforms: { solana: 'Addr' } };
+  } };
+  const raw = await collect(cg);
+  assert.equal(raw.mover.id, 'dn1');
 });
 
 test('pages render without holes', () => {
   setBase('');
-  for (const raw of [makeRaw(), makeRaw({ gainers: [], losers: [], mover: null, newPages: [{ data: [], included: [] }] })]) {
+  const quiet = makeRaw({ gainers: [], losers: [], mover: null, newPages: [{ data: [], included: [] }] });
+  for (const raw of [makeRaw(), quiet, pastRaw()]) {
     const m = buildModel(raw);
     m.latest = true;
-    const html = [today(m), m.mover ? story(m) : '', thread(m), archive(m, { [m.date.iso]: m.lead }), embed(m), ...WIDGETS.map((w) => widget(m, w.id)), watchPage(m)].join('\n');
+    const html = [today(m), m.mover && !m.backfill ? story(m) : '', thread(m), history(m, [m]), embed(m), ...WIDGETS.filter((w) => w.id !== 'ghost' || m.ghost.total).map((w) => widget(m, w.id)), ...clipsOf(m).flatMap((c) => [watchPage(m, c), framePage(m, c)])].join('\n');
     for (const bad of ['undefined', 'NaN', '[object', 'null%', 'Infinity']) assert.ok(!html.includes(bad), `found "${bad}"`);
     assert.ok(html.includes('Powered by CoinGecko API'));
     assert.ok(html.includes('Source: CoinGecko'));
   }
+});
+
+test('every clip template is registered once and names its own files', () => {
+  assert.deepEqual(CLIPS.map((c) => c.id), ['daily', 'spotlight', 'top5']);
+  assert.equal(new Set(CLIPS.map((c) => c.file)).size, CLIPS.length);
+  const m = buildModel(makeRaw());
+  assert.equal(length(m, daily), 60);
+  assert.ok(stage(m, spotlight).includes('data-count='));
 });

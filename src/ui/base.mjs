@@ -2,7 +2,8 @@
 export const C = { bg: '#0A0A0B', panel: '#131316', line: '#26262A', text: '#F4F2EC', dim: '#A3A19A', mute: '#8A8882', up: '#14F195', down: '#FF6B4A', ink: '#0A0A0B' };
 export const F = "'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif";
 export const M = "'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace";
-export const WRAP = 'max-width: 1240px; margin: 0 auto; padding-left: 32px; padding-right: 32px';
+// pages run edge to edge: the gutter grows a little with the screen, the content takes the rest
+export const WRAP = 'padding-left: clamp(20px, 3vw, 56px); padding-right: clamp(20px, 3vw, 56px)';
 
 // pages live at different depths; every local URL is written relative to the site root and prefixed with BASE
 let BASE = '';
@@ -59,23 +60,23 @@ export const copyBtn = (text, inner, style, label = '') => `<button type="button
 
 export const lockup = (size = 18, href = 'index.html') => `<a href="${url(href)}" style="display: inline-flex; align-items: center; gap: ${Math.round(size * 0.5)}px; min-height: 44px">${sol(Math.round(size * 1.35), 'Solana')}<span style="font-size: ${size}px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap">Daily Recap</span></a>`;
 
-// site header. day = the recap the Watch button plays
-export function header(active, day) {
-  const nav = [['Today', 'index.html'], ['Archive', 'archive/'], ['Embed', 'embed/']]
+// site header. watch = { href, len }: the clip the Watch button plays and how long it runs
+export function header(active, watch) {
+  const nav = [['Today', 'index.html'], ['History', 'history/'], ['Embed', 'embed/']]
     .map(([n, h]) => `<a class="lk" href="${url(h)}"${n === active ? ' aria-current="page"' : ''} style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font-size: 15px; font-weight: 600; color: ${n === active ? C.text : C.dim}">${n}</a>`).join('');
   return `<header class="hd" style="${WRAP}; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-top: 16px; padding-bottom: 16px">
-${lockup(18)}
-<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px">${nav}</nav>
-<a href="${url(`d/${day}/watch.html`)}" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 22px; background: ${C.up}; color: ${C.ink}; font-size: 15px; font-weight: 700">${ico.play(16)}<span>Watch</span><span style="font-family: ${M}; font-weight: 500">1:00</span></a>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px">${lockup(18)}
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px">${nav}</nav></div>
+<a href="${watch.href}" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 22px; background: ${C.up}; color: ${C.ink}; font-size: 15px; font-weight: 700">${ico.play(16)}<span>Watch</span><span style="font-family: ${M}; font-weight: 500">${watch.len}</span></a>
 </header>`;
 }
 export const footer = (m) => `<footer style="${WRAP}; margin-top: 96px"><div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; padding: 20px 0 40px; border-top: 1px solid ${C.line}; font-size: 14px; color: ${C.dim}">
 <a class="lk" href="https://www.coingecko.com/en/api" rel="noopener" style="display: inline-flex; align-items: center; min-height: 44px">Powered by CoinGecko API</a>
-<a class="lk" href="${url(`d/${m.date.iso}/recap.json`)}" style="display: inline-flex; align-items: center; min-height: 44px; font-family: ${M}">Snapshot ${m.date.time}</a>
+<a class="lk" href="${url(`d/${m.date.iso}/recap.json`)}" style="display: inline-flex; align-items: center; min-height: 44px; font-family: ${M}">${m.backfill ? 'Rebuilt from price history, ' : 'Snapshot '}${m.date.time}</a>
 </div></footer>`;
 
 export const kv = (label, value) => `<div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 15px 0; border-top: 1px solid ${C.line}"><dt style="font-size: 15px; color: ${C.dim}">${label}</dt><dd style="margin: 0; font-family: ${M}; font-size: 16px; font-variant-numeric: tabular-nums">${value}</dd></div>`;
-export const root = (inner) => `<div style="background: ${C.bg}; color: ${C.text}; font-family: ${F}; font-size: 16px; line-height: 1.4; min-height: 100vh">
+export const root = (inner) => `<div class="root" style="background: ${C.bg}; color: ${C.text}; font-family: ${F}; font-size: 16px; line-height: 1.4; min-height: calc(100vh / var(--z, 1))">
 ${inner}
 </div>`;
 
