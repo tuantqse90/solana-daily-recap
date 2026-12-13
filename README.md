@@ -96,6 +96,8 @@ npm test
 
 The megafilter and Coin Insights endpoints need a paid CoinGecko plan (Analyst or above).
 
+The walkthrough video is made the same way as everything else, by a script: `node scripts/demo.mjs` drives the real pages, records them frame by frame and narrates them. The voice is Kokoro, a small neural voice that runs locally (`scripts/tts.py`, through `uv`; the model is downloaded once into `.cache/tts/`). The script renders the latest day again from the Studio, so run `npm run video` after it.
+
 ## Studio
 
 `npm run studio` opens a local page for the person running the recap. Pick a clip and a scene, see it play, rewrite a line of the Daily script, and press Render. Publish builds `dist/`, and runs `PUBLISH_CMD` from `.env` if you set one. The Studio listens on 127.0.0.1 only.
