@@ -3,6 +3,8 @@ const T = Date.parse('2026-12-13T16:00:00Z');
 const coin = (id, sym, chg, cap = 50e6, vol = 5e6) => ({
   m: { id, symbol: sym.toLowerCase(), name: sym[0] + sym.slice(1).toLowerCase(), image: null, current_price: 2, price_change_percentage_24h: chg, total_volume: vol, market_cap: cap, sparkline_in_7d: { price: Array.from({ length: 168 }, (_, i) => 1 + i / 168) } },
   d: { asset_platform_id: 'solana', platforms: { solana: 'Addr' + sym }, categories: ['Solana Ecosystem'], description: { en: 'A token used in the tests of this project, with a long enough line.' }, market_data: { total_volume: { usd: vol }, market_cap: { usd: cap }, price_change_percentage_7d: 40, price_change_percentage_30d: 120, ath: { usd: 2.5 }, ath_date: { usd: '2026-12-10T00:00:00Z' }, ath_change_percentage: { usd: -20 }, high_24h: { usd: 2.1 }, low_24h: { usd: 1.5 } } },
+  // the token's own last 24 hours, ending at 2: the collector pulls this for every mover
+  chart1: Array.from({ length: 288 }, (_, i) => 2 / (1 + chg / 100) * (1 + chg / 100 * i / 287)),
 });
 const pool = (vol, liq, ageH) => ({ attributes: { volume_usd: { h24: String(vol) }, reserve_in_usd: String(liq), pool_created_at: new Date(T - ageH * 36e5).toISOString() } });
 const fresh = (sym, buyers, liq = 20000, ageH = 10, buys = 1000, sells = 800) => ({

@@ -3,7 +3,7 @@
 Solana in 60 seconds. One command pulls the day from the CoinGecko API and ships the same numbers four ways:
 
 - a **web page** with the day's lead, SOL, movers, ghost volume, new pools and venues
-- **three vertical clips** (1080 x 1920 MP4 with sound), rendered frame by frame from the same HTML
+- **eight vertical clips** (1080 x 1920 MP4 with sound), rendered frame by frame from the same HTML
 - a **thread** of six posts with two share cards, ready to paste
 - **embeds** and open JSON for anyone who wants the numbers on their own page
 
@@ -22,8 +22,15 @@ Each clip is a template: a list of scenes, a cue sheet for the soundtrack and a 
 | Daily | 1:00 | Title, SOL, gainers, the mover, losers, ghost volume, new pools |
 | Spotlight | 0:20 | The mover of the day: the move, its 24 hours, its 30 days, how much traded |
 | Top 5 | 0:30 | A countdown of the five biggest gainers (the losers, on a day with fewer than three gainers) |
+| Race | 0:20 | Every mover's last 24 hours as lines racing on one percent scale, logos on the heads, then the podium |
+| Versus | 0:15 | The biggest gainer against the biggest loser: face to face, their two lines and the gap, then volume, cap and turnover |
+| Flash | 0:10 | The day in four hard cuts of big type: the date, SOL, the mover, the week |
+| Board | 0:15 | A heat map: one tile per mover, sized and coloured by its move, then the hottest and the coldest full frame |
+| Ride | 0:15 | Thirty days of SOL as a road in 3D: the camera flies along the price, a gate marks each day, then the month laid flat |
 
 One clock drives everything in a scene: CSS keyframes, numbers that count up, and charts that draw behind a moving head while the price above follows it. The web player and the renderer use the same clock, so the MP4 is the page, frame for frame. The soundtrack is synthesised per clip from its cue sheet, with no samples.
+
+Two effects draw themselves from that same clock (`public/fx.js` holds the math both the page and the build use). The race chart grows each line behind its head while the scale opens as the field spreads. The ride is a plain 2D canvas with its own perspective projection, no WebGL, so it renders the same on a laptop and on the server; a still of it on the site falls back to the flat chart.
 
 Adding a template is one file in `src/ui/` that exports `rundown`, `scene`, `poster` and `sound`, plus one line in `src/ui/clips.mjs`.
 
@@ -35,7 +42,7 @@ The lead is picked by rule each day. The finding that started the project is **g
 
 ## How the CoinGecko API is used
 
-All data comes from the CoinGecko API (pro base URL, one key in `.env`). A daily run makes about 55 calls; rebuilding ten past days makes about 330, once.
+All data comes from the CoinGecko API (pro base URL, one key in `.env`). A daily run makes about 65 calls; rebuilding ten past days makes about 330, once.
 
 | Section | Endpoint | What it gives |
 | --- | --- | --- |
@@ -43,6 +50,7 @@ All data comes from the CoinGecko API (pro base URL, one key in `.env`). A daily
 | Movers | `/coins/megafilter` | Tokens on the Solana platform above $20M market cap and $1.5M daily volume, sorted by 24h change, both directions, with sparklines |
 | Movers | `/coins/{id}` | Keeps only tokens whose home chain is Solana and drops stablecoins, wrapped and staked assets |
 | Mover of the day | `/coins/{id}/market_chart` | 24h and 30 day price lines |
+| Race, Versus | `/coins/{id}/market_chart` | The true last 24 hours of each of the ten movers |
 | Mover of the day | `/onchain/networks/solana/tokens/{address}/pools` | How much of the token's volume traded on Solana DEXes, pool liquidity, buys against sells |
 | Mover of the day | `/insights` | Recent CoinGecko Coin Insights for context |
 | Ghost volume | `/onchain/networks/solana/pools` | The 60 busiest Solana pools by 24h volume, with their reserves and age |
@@ -60,7 +68,8 @@ The rules live in one place, `RULES` in `src/collect.mjs`, and the recap is a pu
 - **Ghost volume**: take the 60 busiest Solana pools by 24h volume. A pool is drained when its reserve is under $1,000. The headline is the share of those 60 pools' volume that went through drained pools.
 - **New pools**: under 48 hours old, at least $10K in the pool, two sided trading (sells are at least a tenth of buys), one pool per token, ranked by unique buyers in 24 hours. The list is drawn from the 60 most traded new pools.
 - **Lead**: each finding gets a score and the highest one leads. Ghost volume qualifies at a share of 50% or more and scores 60 plus 0.4 per point of share. The mover scores 2.5 per percent moved, capped at 100. SOL scores 10 per percent moved. So a token needs to move about 37% to outrank a typical ghost volume day, and SOL about 9%.
-- **Rundown**: Daily is always 60 seconds. A scene with no data is dropped and its seconds go to the SOL scene. Spotlight is always 20 seconds and Top 5 always 30.
+- **Rundown**: Daily is always 60 seconds. A scene with no data is dropped and its seconds go to the SOL scene. Spotlight is always 20 seconds and Top 5 always 30; Race is 20, Versus, Board and Ride 15, Flash 10.
+- **Percent charts**: Race and Versus plot change in percent, so they only take a token's own 24 hour chart. The megafilter sparkline lags by a few hours (on one day it implied 33.8% for a token the API reported at 21.3%), so it is used for shapes only. Each line is the token's real path, pinned at its end to the 24 hour change the API reports, so a clip never shows two numbers for one move. A day whose movers lack that chart gets no Race and no Versus.
 
 ## History
 
@@ -79,7 +88,7 @@ Needs Node 20.12 or newer, ffmpeg, and Google Chrome (used headless for renderin
 ```bash
 npm install
 cp .env.example .env        # add your CoinGecko API key
-npm run daily               # collect, build the site, render the three clips (about 2 minutes)
+npm run daily               # collect, build the site, render the clips (about 4 minutes)
 npm run serve               # preview at http://127.0.0.1:4173
 ```
 
@@ -88,7 +97,7 @@ Other commands:
 ```bash
 npm run collect             # only pull today's numbers into data/days/
 npm run site                # only build the static site into dist/
-npm run video               # only render clips, cards and posters (-- --date 2026-12-13, --clip top5, --all)
+npm run video               # only render clips, cards and posters (-- --date 2026-12-13, --clip race,ride, --all)
 npm run backfill            # rebuild earlier days from price history and render them (-- --days 10)
 npm run studio              # open the Studio at http://127.0.0.1:4174/studio/
 npm test

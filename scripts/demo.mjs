@@ -23,20 +23,25 @@ let host = ''; try { host = new URL(process.env.SITE_URL).host; } catch (e) { /*
 const LINES = {
   vision1: 'Solana never stops. Every day, thousands of tokens move, pools open, and volume shifts. Nobody has time to read it all.',
   vision2: 'Daily Recap turns each day into one minute you can watch. No editor, no script. Just CoinGecko data, turned into a video, a page and a thread, every day, on its own.',
-  cmd: 'It starts with one command. It pulls the day from the CoinGecko API, builds the site, and renders three clips. About two minutes, end to end.',
+  cmd: 'It starts with one command. It pulls the day from the CoinGecko API, builds the site, and renders eight clips. About four minutes, end to end.',
   page1: 'This is the page. The lead is picked by rule, not by hand.',
   page2: "First, SOL in context. Then the day's movers: Solana native tokens, from the CoinGecko mega filter.",
   page3: ghost ? `And the finding of the day: ${ghost.dead} of the ${ghost.total} busiest pools are almost empty${ghostLeads ? ', yet most of the volume runs through them' : ''}.` : '',
   page4: 'Then the new pools that still hold liquidity.',
   clips1: 'Every frame of the video is the same HTML as the site, rendered by headless Chrome. The soundtrack is synthesized from the rundown.',
   clips2: 'Spotlight is twenty seconds on the mover of the day.',
-  clips3: 'And Top 5 is a thirty second countdown.',
+  clips3: 'Top 5 is a thirty second countdown.',
+  clips4: 'Race puts every mover on one scale, and lets their twenty four hours run.',
+  clips5: 'Versus sets the best of the day against the worst.',
+  clips6: 'Flash is the whole day in ten seconds.',
+  clips7: 'Board is a heat map of every move.',
+  clips8: 'And Ride flies through thirty days of SOL, in 3D.',
   history: "History keeps every clip of every day. The earlier days were rebuilt from CoinGecko's hourly price history, and the page says so.",
   story: 'Each mover gets its own page: the chart, the volume, and how much of it really traded on Solana.',
   thread: `The thread is written from the same numbers. ${m.thread.length} posts${nCards ? ` and ${nCards} share card${nCards > 1 ? 's' : ''}` : ''}, ready to paste.`,
   embed: 'Widgets drop into any site, and always show the latest recap.',
   studio1: "Studio is the editor's seat. Pick a scene, and fix its line.",
-  studio2: 'Render again. This part is sped up. The three clips take about two minutes.',
+  studio2: 'Render again. This part is sped up. The eight clips take about four minutes.',
   studio3: 'Then publish. The site is static, so it deploys anywhere.',
   end: 'On the server, it runs every night, on its own. Daily Recap. Back tomorrow.',
 };
@@ -95,14 +100,14 @@ await page.evaluate(() => window.recap.ready);
 }
 
 /* 2. the command */
-const logLines = [`$ npm run daily`, ``, `  SOL, movers, pools, venues`, `  checking which movers are native to Solana`, `  mover of the day: ${m.mover ? m.mover.sym : 'SOL'}`, `collected ${iso} ${m.date.time}: 55 CoinGecko calls, lead "${m.lead.title} ${m.lead.big}"`, `site: ${days.length} days, ${nClips} clips, latest ${iso}`, `  recap.mp4: 1800 frames at 30 fps, ${mb('recap.mp4')} MB`, `  spotlight.mp4: 600 frames at 30 fps, ${mb('spotlight.mp4')} MB`, `  top5.mp4: 900 frames at 30 fps, ${mb('top5.mp4')} MB`, `site: ${days.length} days, ${nClips} clips, latest ${iso}`, `done: dist/ is ready to deploy`];
+const logLines = [`$ npm run daily`, ``, `  SOL, movers, pools, venues`, `  checking which movers are native to Solana`, `  mover of the day: ${m.mover ? m.mover.sym : 'SOL'}`, `collected ${iso} ${m.date.time}: 64 CoinGecko calls, lead "${m.lead.title} ${m.lead.big}"`, `site: ${days.length} days, ${nClips} clips, latest ${iso}`, `  recap.mp4: 1800 frames at 30 fps, ${mb('recap.mp4')} MB`, `  spotlight.mp4: 600 frames at 30 fps, ${mb('spotlight.mp4')} MB`, `  top5.mp4: 900 frames at 30 fps, ${mb('top5.mp4')} MB`, `  race.mp4: 600 frames at 30 fps, ${mb('race.mp4')} MB`, `  ride.mp4: 450 frames at 30 fps, ${mb('ride.mp4')} MB`, `site: ${days.length} days, ${nClips} clips, latest ${iso}`, `done: dist/ is ready to deploy`];
 await page.setContent(`<base href="${srv.url}"><link rel="stylesheet" href="site.css"><body style="margin:0;height:100vh;background:#0A0A0B;display:flex;align-items:center;justify-content:center"><pre id="term" style="width:960px;height:440px;margin:0 0 60px;padding:30px 36px;border-radius:18px;background:#131316;border:1px solid #26262A;color:#F4F2EC;font:500 19px/1.6 'Geist Mono',monospace;white-space:pre-wrap;overflow:hidden"></pre></body>`, { waitUntil: 'networkidle' });
 await page.evaluate(() => document.fonts.ready);
 await cap('One command pulls the day from the CoinGecko API.');
 {
   const cmd = logLines[0], said = cue('cmd', 0.2), per = Math.max(0.55, (said - 2.2 - 1.6) / (logLines.length - 3));
   await run(2.2, (t) => page.evaluate((s) => (document.getElementById('term').textContent = s + '█'), cmd.slice(0, Math.round(t * cmd.length))));
-  for (let i = 2; i < logLines.length; i++) { if (i === 7) await cap('It builds the site and renders three clips. About two minutes, end to end.'); await page.evaluate((s) => (document.getElementById('term').textContent = s), logLines.slice(0, i + 1).join('\n')); await run(i === logLines.length - 1 ? 1.6 : per); }
+  for (let i = 2; i < logLines.length; i++) { if (i === 7) await cap('It builds the site and renders eight clips. About four minutes, end to end.'); await page.evaluate((s) => (document.getElementById('term').textContent = s), logLines.slice(0, i + 1).join('\n')); await run(i === logLines.length - 1 ? 1.6 : per); }
   await settle();
 }
 
@@ -122,14 +127,22 @@ await go(`d/${iso}/watch.html`, 'Every frame is the same HTML as the site, rende
 await page.evaluate(() => window.recap.ready);
 await play((at('ghost') || at('pulse')).start, Math.max(cue('clips1'), 5) + 0.3);
 const spot = clipById('spotlight'), top5 = clipById('top5');
-if (spot.ok(m)) { await go(`d/${iso}/watch-spotlight.html`, 'Spotlight. 20 seconds on the mover of the day.'); await page.evaluate(() => window.recap.ready); await play(0, Math.max(cue('clips2'), 7.5) + 0.2); }
-if (top5.ok(m)) { const tl = top5.rundown(m), win = tl[tl.length - 2]; await go(`d/${iso}/watch-top5.html`, 'Top 5. A 30 second countdown.'); await page.evaluate(() => window.recap.ready); await play(0, Math.max(cue('clips3'), 4.6) + 0.2); await play(win.start - 0.6, 4.6); }
+if (spot.ok(m)) { await go(`d/${iso}/watch-spotlight.html`, 'Spotlight. 20 seconds on the mover of the day.'); await page.evaluate(() => window.recap.ready); await play(0, Math.max(cue('clips2'), 5.5) + 0.2); }
+if (top5.ok(m)) { const tl = top5.rundown(m), win = tl[tl.length - 2]; await go(`d/${iso}/watch-top5.html`, 'Top 5. A 30 second countdown.'); await page.evaluate(() => window.recap.ready); await play(0, Math.max(cue('clips3'), 3.6) + 0.2); await play(win.start - 0.6, 3.2); }
+// [template, caption, line, where to start, least seconds to show]
+for (const [id, text, line, from, least] of [['race', 'Race. Every mover on one scale, over 24 hours.', 'clips4', 3.2, 6.4], ['versus', 'Versus. The best of the day against the worst.', 'clips5', 0, 4.2], ['flash', 'Flash. The whole day in 10 seconds.', 'clips6', 0, 5.2],
+  ['board', 'Board. A heat map of every move.', 'clips7', 0, 4.4], ['ride', 'Ride. 30 days of SOL in 3D.', 'clips8', 1.4, 6.6]]) {
+  const c = clipById(id);
+  if (!c.ok(m)) continue;
+  await go(`d/${iso}/watch-${c.page}.html`, text); await page.evaluate(() => window.recap.ready);
+  await play(from, Math.max(cue(line, 0.2), least) + 0.2);
+}
 
 /* 4b. history */
 await go('history/', `History. ${nClips} clips over ${days.length} days, the earlier ones rebuilt from hourly price history.`);
 cue('history');
 await run(3);
-if (await page.$('[data-filter=spotlight]')) { await page.click('[data-filter=spotlight]'); await run(2.2); await page.click('[data-filter=all]'); await run(0.8); }
+if (await page.$('[data-filter=ride]')) { await page.click('[data-filter=ride]'); await run(2.2); await page.click('[data-filter=all]'); await run(0.8); }
 { const y = await top('main h2'); await cap('Thirty days of SOL, each day linked to its recap.'); await run(1.2, (t) => scroll(y * ease(t))); await run(2); await settle(); }
 
 /* 5. story */
@@ -156,10 +169,10 @@ await page.click(`[data-key=${key}]`); await run(3);
 await page.click('#line'); await page.fill('#line', '');
 for (let i = 1; i <= slotLine.length; i++) { await page.fill('#line', slotLine.slice(0, i)); await snap(); await snap(); }
 await page.waitForTimeout(1600); await run(2.5); await settle();
-await cap('Render again. This part is sped up: the three clips take about two minutes.');
+await cap('Render again. This part is sped up: the eight clips take about four minutes.');
 cue('studio2', 0.2);
 await page.click('#cta');
-for (let i = 0; i < 900; i++) { await snap(); await page.waitForTimeout(450); const st = await page.textContent('#status'); if (st === 'Rendered' || /failed/.test(st)) break; }
+for (let i = 0; i < 900; i++) { await snap(); await page.waitForTimeout(1100); const st = await page.textContent('#status'); if (st === 'Rendered' || /failed/.test(st)) break; }
 await run(1.2); await settle(); await cap('Publish. The site is static, so it deploys anywhere.');
 cue('studio3', 0.2);
 await page.click('#cta'); await page.waitForTimeout(1200); await run(3); await settle();

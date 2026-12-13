@@ -60,5 +60,11 @@ export async function collect(cg, log = () => {}) {
     mover = { id: lead.m.id, address, chart1, chart30, insights, pools };
   }
 
+  // every mover's true last 24 hours: the megafilter sparkline lags by a few hours, too loose for a chart with a percent scale
+  log('24 hour charts of the movers');
+  const all = [...gainers, ...losers];
+  const charts = await Promise.all(all.map((x) => (mover && x.m.id === mover.id ? mover.chart1 : cg.get(`/coins/${x.m.id}/market_chart`, { vs_currency: 'usd', days: 1 }).catch(() => null))));
+  all.forEach((x, i) => { const p = charts[i] && charts[i].prices; if (p && p.length > 12) x.chart1 = p.map((q) => +q[1]); });
+
   return { snapshot, rules: RULES, sol: sol[0], sol1, sol30, btc: btc.bitcoin.usd, gainers, losers, mover, ghostPages, newPages, venues: venues.filter(Boolean) };
 }

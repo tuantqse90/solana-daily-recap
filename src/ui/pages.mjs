@@ -9,16 +9,15 @@ const GHOSTBTN = `display: inline-flex; align-items: center; gap: 10px; min-heig
 const day = (m, file = '') => `d/${m.date.iso}/${file}`;
 const watch = (m, c = mainClip(m), at = 0) => url(day(m, files(c).watch)) + (at ? '#t=' + at : '');
 const hd = (active, m) => header(active, { href: watch(m), len: lengthLabel(m, mainClip(m)) });
-const seg = (label, attrs, on) => `<button type="button" ${attrs} aria-pressed="${on}" class="seg" style="min-height: 44px; padding: 0 18px; border-radius: 22px; font-size: 14px; font-weight: 600">${label}</button>`;
-const segWrap = (label, inner, extra = '') => `<div role="group" aria-label="${label}" style="display: inline-flex; gap: 4px; padding: 4px; border-radius: 26px; background: ${C.panel}; ${extra}">${inner}</div>`;
+const seg = (label, attrs, on) => `<button type="button" ${attrs} aria-pressed="${on}" class="seg" style="flex: none; min-height: 44px; padding: 0 18px; border-radius: 22px; font-size: 14px; font-weight: 600; white-space: nowrap">${label}</button>`;
+const segWrap = (label, inner, extra = '') => `<div role="group" aria-label="${label}" style="display: inline-flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; gap: 4px; padding: 4px; border-radius: 26px; background: ${C.panel}; ${extra}">${inner}</div>`;
 const playMark = (text, size = 16) => `<span style="display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: ${size}px; font-weight: 700"><span style="color: ${C.up}; flex: none">${ico.play(Math.round(size * 0.8))}</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${text}</span></span>`;
 // what a clip is about, in a few words
-const subject = (m, c) => c.id === 'daily' ? `<span>${esc(m.lead.title)}</span><span style="color: ${m.lead.tone === 'up' ? C.up : C.down}; font-weight: 700">${m.lead.big}</span>`
-  : c.id === 'spotlight' ? `<span>${esc(m.mover.sym)}</span>${chg(m.mover.up, m.mover.pct, 14)}`
-  : `<span>${esc(c.pick(m).list[0].sym)}</span>${chg(c.pick(m).list[0].up, c.pick(m).list[0].pct, 14)}`;
+// what a clip is about, under its still: each template names its own subject
+const subject = (m, c) => { const x = c.subject(m); return `<span>${esc(x.text)}</span>` + (x.arrow === false ? `<span style="color: ${x.up ? C.up : C.down}; font-weight: 700">${x.value}</span>` : chg(x.up, x.value, 14)); };
 // a clip as a card: a still of its poster frame, then its name and length
-const clipCard = (m, c, w) => `<a class="clip" href="${watch(m, c)}" aria-label="Play ${c.name}, ${m.date.short}" style="width: ${w}px; flex: none">
-<div style="border-radius: ${Math.round(w * 0.09)}px; overflow: hidden; border: 1px solid ${C.line}">${mini(m, c, w)}</div>
+const clipCard = (m, c) => `<a class="clip" href="${watch(m, c)}" aria-label="Play ${c.name}, ${m.date.short}" style="min-width: 0">
+<div style="border-radius: 18px; overflow: hidden; border: 1px solid ${C.line}">${fluid(m, c)}</div>
 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px">${playMark(c.name)}<span style="font-family: ${M}; font-size: 14px; color: ${C.dim}">${lengthLabel(m, c)}</span></div>
 </a>`;
 
@@ -68,8 +67,8 @@ export function today(m) {
 <a class="lk" href="${url(day(m, 'thread.html'))}" style="${GHOSTBTN}">${ico.copy(18)}<span>Copy thread</span></a>
 </div>
 </div>
-<div class="rail" style="display: flex; flex-wrap: wrap; gap: 24px 20px">
-${clips.map((c) => clipCard(m, c, 232)).join('\n')}
+<div class="rail" style="flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: repeat(${clips.length}, minmax(0, 1fr)); gap: 20px">
+${clips.map((c) => clipCard(m, c)).join('\n')}
 </div>
 </section>
 ${run ? `<nav aria-label="Rundown" style="${WRAP}; margin-top: 64px"><div style="display: flex; flex-wrap: wrap; gap: 6px">${run}</div></nav>` : ''}
@@ -220,8 +219,8 @@ ${r ? `<div style="display: flex; justify-content: space-between; align-items: c
 <main style="${WRAP}; padding-top: 32px">
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px">
 <h1 style="${H1}">History</h1>
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-bottom: 6px"><span style="font-family: ${M}; font-size: 14px; color: ${C.dim}">${all.length} clips, ${days.length} days</span>
-<div data-filters>${segWrap('Template', seg('All', 'data-filter="all"', true) + kinds.map((c) => seg(c.name, `data-filter="${c.id}"`, false)).join(''))}</div></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-bottom: 6px; min-width: 0; max-width: 100%"><span style="font-family: ${M}; font-size: 14px; color: ${C.dim}">${all.length} clips, ${days.length} days</span>
+<div data-filters style="min-width: 0; max-width: 100%">${segWrap('Template', seg('All', 'data-filter="all"', true) + kinds.map((c) => seg(c.name, `data-filter="${c.id}"`, false)).join(''))}</div></div>
 </div>
 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 44%), 1fr)); gap: 32px 20px; margin-top: 40px">
 ${all.map(card).join('\n')}
@@ -342,7 +341,7 @@ ${stage(m, c)}
 </div>
 </div>
 <div class="side" style="flex: 0 0 300px; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 28px">
-${others.length ? `<div><h2 style="${sideHead}">More from ${m.date.day}</h2><div style="display: flex; gap: 16px">${others.map((x) => `<a class="clip" href="${watch(m, x)}" aria-label="Play ${x.name}" style="flex: none; width: 132px"><div style="position: relative; border-radius: 14px; overflow: hidden; border: 1px solid ${C.line}">${mini(m, x, 132)}</div><div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; font-size: 14px"><span style="font-weight: 600">${x.name}</span><span style="font-family: ${M}; font-size: 12px; color: ${C.dim}">${lengthLabel(m, x)}</span></div></a>`).join('')}</div></div>` : ''}
+${others.length ? `<div><h2 style="${sideHead}">More from ${m.date.day}</h2><div style="display: grid; grid-template-columns: repeat(${others.length > 4 ? 4 : Math.max(2, others.length)}, minmax(0, 1fr)); gap: 14px 10px">${others.map((x) => `<a class="clip" href="${watch(m, x)}" aria-label="Play ${x.name}" style="min-width: 0"><div style="border-radius: 10px; overflow: hidden; border: 1px solid ${C.line}">${fluid(m, x)}</div><div style="margin-top: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${x.name}</div></a>`).join('')}</div></div>` : ''}
 ${near.newer || near.older ? `<div><h2 style="${sideHead}">${c.name}, other days</h2>${hop(near.newer, 'Newer')}${hop(near.older, 'Older')}</div>` : ''}
 </div>
 </div>

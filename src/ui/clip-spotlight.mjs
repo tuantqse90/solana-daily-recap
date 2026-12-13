@@ -47,6 +47,7 @@ ${split}`) + caption(line);
 export default {
   id: 'spotlight', name: 'Spotlight', file: 'spotlight', page: 'spotlight',
   ok: (m) => !!m.mover,
+  subject: (m) => ({ text: m.mover.sym, value: m.mover.pct, up: m.mover.up }),
   rundown(m) {
     const f = m.mover, on = f.onShare != null;
     return timeline([

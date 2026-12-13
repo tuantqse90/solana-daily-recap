@@ -64,6 +64,7 @@ test('every post fits in 280 characters', () => {
 });
 
 const daily = clipById('daily'), spotlight = clipById('spotlight'), top5 = clipById('top5');
+const race = clipById('race'), versus = clipById('versus'), flash = clipById('flash'), board = clipById('board'), ride = clipById('ride');
 const sum = (list) => list.reduce((a, s) => a + s.dur, 0);
 // a day rebuilt from price history: no pools, no venues, no all time high
 const pastRaw = () => { const r = makeRaw({ backfill: true, ghostPages: [], newPages: [], venues: [], btc: 0 }); r.mover.pools = { data: [] }; r.mover.insights = []; for (const x of [...r.gainers, ...r.losers]) { delete x.d.market_data.ath; delete x.d.market_data.ath_date; delete x.d.market_data.ath_change_percentage; } return r; };
@@ -96,6 +97,38 @@ test('Spotlight runs 20 seconds and Top 5 runs 30, whatever the list length', ()
   assert.equal(top5.rundown(red)[0].name, 'Top 5 losers');
 });
 
+test('Race, Versus, Flash, Board and Ride keep their lengths', () => {
+  const m = buildModel(makeRaw());
+  assert.deepEqual([race, versus, flash, board, ride].map((c) => [c.ok(m), sum(c.rundown(m))]), [[true, 20], [true, 15], [true, 10], [true, 15], [true, 15]]);
+  // every template names what it is about, for the card under its still
+  for (const c of clipsOf(m)) { const x = c.subject(m); assert.ok(x.text && x.value, c.id); }
+});
+
+test('a percent scale only takes true 24 hour charts', () => {
+  // a live day whose movers only have the lagging sparkline: no Race, no Versus; the others do not plot percent
+  const raw = makeRaw();
+  for (const x of [...raw.gainers, ...raw.losers]) delete x.chart1;
+  const loose = buildModel(raw);
+  assert.ok(loose.gainers.every((t) => !t.exact));
+  assert.deepEqual([race.ok(loose), versus.ok(loose), board.ok(loose), flash.ok(loose), ride.ok(loose)], [false, false, true, true, true]);
+  // with its own chart every line starts at zero and lands on the change the API reports
+  const m = buildModel(makeRaw()), list = race.rundown(m), html = race.scene(m, list, 1), cfg = JSON.parse(/data-fx='([^']+)'/.exec(html)[1].replace(/&quot;/g, '"'));
+  const tokens = [...m.gainers, ...m.losers];
+  assert.equal(cfg.series.length, tokens.length);
+  cfg.series.forEach((sr, j) => { assert.equal(sr.v[0], 0); assert.ok(Math.abs(sr.v[sr.v.length - 1] - tokens[j].chg) < 0.01, tokens[j].sym); });
+  assert.equal(list[1].line, 'AAA finished in front, up 25.0%. ZZZ at the back, down 6.0%.');
+});
+
+test('the ride carries 30 days of SOL and a still of it needs no script', () => {
+  const m = buildModel(makeRaw()), list = ride.rundown(m), live = ride.scene(m, list, 0), still = ride.scene(m, list, 0, 'still');
+  const cfg = JSON.parse(/data-fx='([^']+)'/.exec(live)[1]);
+  assert.equal(cfg.pts.length, cfg.days.length * cfg.per);
+  assert.equal(cfg.days.length, m.history.length);
+  assert.equal(cfg.days.filter((d) => d.big).length, 4);
+  assert.ok(live.includes('<canvas') && !still.includes('<canvas') && !still.includes('data-fx'));
+  assert.ok(still.includes('data-fallback'));
+});
+
 test('every clip has a cue sheet that fits its length', () => {
   const m = buildModel(makeRaw());
   for (const c of clipsOf(m)) {
@@ -113,7 +146,8 @@ test('every clip has a cue sheet that fits its length', () => {
 test('a calm day leads with SOL', () => {
   const m = buildModel(makeRaw({ gainers: [], losers: [], mover: null, ghostPages: [{ data: [] }] }));
   assert.equal(m.lead.kind, 'sol');
-  assert.deepEqual(clipsOf(m).map((c) => c.id), ['daily']);
+  // no movers: only the clips that are about SOL itself
+  assert.deepEqual(clipsOf(m).map((c) => c.id), ['daily', 'ride']);
 });
 
 test('a day rebuilt from price history carries no pool numbers', () => {
@@ -129,7 +163,7 @@ test('a day rebuilt from price history carries no pool numbers', () => {
   assert.ok(!m.thread.some((p) => /Ghost|pools|DEX|under its high/.test(p.text)));
   assert.ok(m.thread[m.thread.length - 1].text.endsWith('Source: CoinGecko\nhttps://example.org'));
   // no Daily without a live pool snapshot; Spotlight stands in as the main clip
-  assert.deepEqual(clipsOf(m).map((c) => c.id), ['spotlight']);
+  assert.deepEqual(clipsOf(m).map((c) => c.id), ['spotlight', 'race', 'versus', 'flash', 'board', 'ride']);
   assert.equal(mainClip(m).id, 'spotlight');
   assert.equal(spotlight.rundown(m).find((s) => s.key === 'tape').line, 'A day of volume worth 10% of its market cap.');
 });
@@ -167,7 +201,7 @@ test('pages render without holes', () => {
 });
 
 test('every clip template is registered once and names its own files', () => {
-  assert.deepEqual(CLIPS.map((c) => c.id), ['daily', 'spotlight', 'top5']);
+  assert.deepEqual(CLIPS.map((c) => c.id), ['daily', 'spotlight', 'top5', 'race', 'versus', 'flash', 'board', 'ride']);
   assert.equal(new Set(CLIPS.map((c) => c.file)).size, CLIPS.length);
   const m = buildModel(makeRaw());
   assert.equal(length(m, daily), 60);

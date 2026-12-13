@@ -36,10 +36,12 @@ export function buildModel(raw, { siteUrl = '' } = {}) {
   };
 
   /* movers */
-  const item = ({ m, d }) => ({
+  // pts: the last 24 hours. exact: they are the true window (its own chart, or a rebuilt day's hourly history);
+  // without it they come from the megafilter sparkline, which lags a few hours and is only good for a shape
+  const item = ({ m, d, chart1 }) => ({
     id: m.id, sym: m.symbol.toUpperCase(), name: m.name, img: m.image, address: (d.platforms || {}).solana || null,
     price: px(m.current_price), chg: m.price_change_percentage_24h, pct: pct(m.price_change_percentage_24h), up: m.price_change_percentage_24h >= 0,
-    vol: usd(m.total_volume), cap: usd(m.market_cap), pts: ((m.sparkline_in_7d || {}).price || []).slice(-25),
+    vol: usd(m.total_volume), cap: usd(m.market_cap), pts: chart1 ? thin(chart1, 49) : ((m.sparkline_in_7d || {}).price || []).slice(-25), exact: !!(chart1 || raw.backfill),
   });
   const gainers = raw.gainers.map(item), losers = raw.losers.map(item);
 

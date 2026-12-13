@@ -100,7 +100,8 @@ export function doc({ title, desc = '', body, image = '', path = '', siteUrl = '
 ${head}</head>
 <body>
 ${body}
-${scripts ? `<script src="${url('app.js')}" defer></script>` : ''}
+${scripts ? `<script src="${url('fx.js')}" defer></script>
+<script src="${url('app.js')}" defer></script>` : ''}
 </body>
 </html>
 `;

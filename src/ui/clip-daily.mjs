@@ -73,6 +73,7 @@ export default {
   id: 'daily', name: 'Daily', file: 'recap', page: '',
   // the pool scenes need a live snapshot, so a day rebuilt from price history has no Daily
   ok: (m) => !m.backfill,
+  subject: (m) => ({ text: m.lead.title, value: m.lead.big, up: m.lead.tone === 'up', arrow: false }),
   // which scenes run today, and for how long. A scene with no data is dropped and its seconds go to Pulse.
   rundown(m) {
     const list = [

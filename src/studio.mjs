@@ -24,7 +24,7 @@ function page(iso) {
 <div style="height: 4px; margin-top: 24px; border-radius: 2px; background: ${C.line}; overflow: hidden"><div id="bar" style="height: 100%; width: 0; background: ${C.up}; transition: width .3s linear"></div></div>
 <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px 48px; margin-top: 40px">
 <div style="flex: 1 1 280px; min-width: 0">
-<div id="clips" role="group" aria-label="Clip" style="display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 20px; border-radius: 26px; background: ${C.panel}"></div>
+<div id="clips" role="group" aria-label="Clip" style="display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; gap: 4px; padding: 4px; margin-bottom: 20px; border-radius: 26px; background: ${C.panel}"></div>
 <div id="scenes" style="display: flex; flex-direction: column; gap: 2px"></div>
 </div>
 <div style="flex: none; width: 300px; height: 533px; border-radius: 24px; overflow: hidden; border: 1px solid ${C.line}; position: relative"><iframe id="frame" title="Scene preview" style="width: 1080px; height: 1920px; border: 0; transform: scale(.27778); transform-origin: 0 0; display: block"></iframe></div>

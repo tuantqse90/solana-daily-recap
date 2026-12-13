@@ -38,6 +38,7 @@ function card(m, t, rank) {
 export default {
   id: 'top5', name: 'Top 5', file: 'top5', page: 'top5',
   ok: (m) => pick(m).list.length >= 3,
+  subject: (m) => { const t = pick(m).list[0]; return { text: t.sym, value: t.pct, up: t.up }; },
   pick,
   rundown(m) {
     const { list, word } = pick(m), n = list.length, each = Math.min(6, 18 / (n - 1));

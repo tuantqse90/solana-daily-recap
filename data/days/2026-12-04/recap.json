@@ -1649,7 +1649,12 @@
   "cards": true,
   "clips": {
    "spotlight": true,
-   "top5": true
+   "top5": true,
+   "race": true,
+   "versus": true,
+   "flash": true,
+   "board": true,
+   "ride": true
   }
  }
 }

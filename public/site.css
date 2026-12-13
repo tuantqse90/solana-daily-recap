@@ -33,6 +33,19 @@ button.done .c1{display:inline-flex!important;color:inherit}
 @keyframes outl{to{opacity:0;transform:translateX(-160px)}}
 .rv{display:block;overflow:hidden;padding:.14em .08em .18em 0;margin:-.14em -.08em -.18em 0}
 .rv>span{display:block}
+/* the newer templates: colour wipes, letters that tip up, digits that roll, tiles that flip, panels that slide.
+   Each keyframe names only where the motion starts, so the element's own style is the final frame. */
+@keyframes wipe{from{transform:none}}
+@keyframes ltr{from{opacity:0;transform:translateY(.5em) rotateX(-80deg)}}
+@keyframes roll{from{transform:translateY(0)}}
+@keyframes slam{from{opacity:0;transform:scale(2.4)}}
+@keyframes flip{from{opacity:0;transform:rotateX(-92deg)}}
+@keyframes inl{from{transform:translateX(-104%)}}
+@keyframes inr{from{transform:translateX(104%)}}
+@keyframes tall{from{transform:scaleY(0)}}
+@keyframes near{from{transform:scale(.94)}}
+@keyframes outz{to{opacity:0;transform:scale(1.16)}}
+.xz{animation:outz .3s cubic-bezier(.5,0,.9,.4) calc(var(--d) - .3s) both}
 .x{animation:out .32s cubic-bezier(.5,0,.9,.4) calc(var(--d) - .32s) both}
 .xl{animation:outl .36s cubic-bezier(.5,0,.9,.4) calc(var(--d) - .36s) both}
 .still *{animation:none!important}
@@ -61,7 +74,8 @@ button.done .c1{display:inline-flex!important;color:inherit}
 .ctl{grid-template-columns:auto minmax(0,1fr)!important;gap:6px!important}
 .ctl [data-name]{grid-column:1/-1;text-align:center}
 /* the clips become one row to swipe through */
-.rail{flex-wrap:nowrap!important;overflow-x:auto;width:calc(100% + 40px);margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}
+.rail{display:flex!important;gap:14px!important;overflow-x:auto;width:calc(100% + 40px);margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}
+.rail>.clip{flex:none;width:168px}
 .rail::-webkit-scrollbar{display:none}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
